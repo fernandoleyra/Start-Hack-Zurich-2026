@@ -223,9 +223,9 @@ export function createSwarm(scene, labelRoot, actors) {
       const live = t >= T.mapStart, arrived = t >= T.engineArrives;
       const truck = actors.byId.E1.p, tx = truck[0], ty = truck[1] + 3.6, tz = truck[2];
       const syncK = arrived ? (t - T.engineArrives) : -1;
-      stationRing.visible = arrived && syncK < 4 && !intro;
+      stationRing.visible = false; // no sync moment on screen: it only adds noise
       if (stationRing.visible) { const k = (syncK * 0.9) % 1; stationRing.position.set(tx, 0.2, tz); stationRing.scale.setScalar(3 + k * 14); stationRing.material.opacity = 0.85 * (1 - k); }
-      stationLab.show = arrived && syncK < 5 && !intro;
+      stationLab.show = false;
       stationLab.el.textContent = 'Truck 2 on site · map synced';
       stationLab.p.set(tx, ty + 2, tz);
       const lp = linkGeo.attributes.position.array; let n = 0;
@@ -236,7 +236,7 @@ export function createSwarm(scene, labelRoot, actors) {
         lp.set([a[0], a[1], a[2], b[0], b[1], b[2]], i * 6); n = i + 1;
       });
       linkGeo.setDrawRange(0, n * 2); linkGeo.attributes.position.needsUpdate = true;
-      links.visible = live && t < 80; links.material.opacity = arrived && syncK < 3 ? 0.9 : 0.3 + 0.2 * Math.sin(wall * 5);
+      links.visible = false; // data links are not shown links.material.opacity = arrived && syncK < 3 ? 0.9 : 0.3 + 0.2 * Math.sin(wall * 5);
       // safe zones
       zones.forEach((z) => { z.visible = t >= 56; });
       // detections

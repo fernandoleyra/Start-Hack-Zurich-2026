@@ -657,7 +657,7 @@ function swarm() {
     DRONE_SPEC: [
       { t: 27.2, part: 'chip', h: 'Exact position', s: '±2 cm, indoors and out' },
       { t: 28.4, part: 'sensors', h: 'Sensors', s: 'Camera · thermal · radar' },
-      { t: 29.5, part: 'link', h: 'Data link', s: 'Mesh to the swarm, syncs to the truck' },
+      { t: 29.5, part: 'link', h: 'Data link', s: 'Shares the map live' },
       { t: 30.5, part: 'cage', h: 'Heat-proof', s: 'Shielded, caged' },
     ],
     CREW: [
@@ -694,11 +694,11 @@ function swarm() {
         caps: [[48, 'Two drones confirm each hit.'], [51.2, 'Hot pipe: rejected.'], [52.8, 'Thermal + radar: alive.']],
         cam: { seq: [[48, [14, 46, 50], [6, 5, 0]], [50.6, [16, 30, 32], [14, 7, 0]], [53.2, [25, 14.5, 8.5], [21, 9.3, 0]], [56, [24.4, 13.8, 7.6], [21, 9.3, 0]]] } },
       { id: 'brief', t0: 56, t1: 64, clock: [340, 400], title: 'Map before arrival', short: 'Briefing', panel: 'brief', tablet: true, xray: 1, rate: 1.9,
-        caps: [[56, 'Briefing reaches the truck on the way.'], [60, 'Route in. Way out.']],
+        caps: [[56, 'Live in the truck.'], [60, 'Route in. Way out.']],
         cam: { p: [0, 54, 58], t: [0, 5, 1], p2: [0, 52, 56], t2: [0, 5, 1] } },
       { id: 'change', t0: 64, t1: 76, clock: [400, 470], title: 'The building moves', short: 'Change', panel: 'brief', xray: 1, rate: 2.3,
         caps: [[64, 'Re-scan of a known corridor.'], [T.rescan, 'Ceiling shifted. Corridor closed. New route.']],
-        cam: { seq: [[64, [16, 38, 36], [8, 8, -2]], [69.5, [8, 46, 46], [3, 7, 0]], [71.6, [-18, 50, 60], [-14, 3, 2]], [76, [-14, 48, 58], [-12, 3, 2]]] } },
+        cam: { p: [16, 38, 36], t: [8, 8, -2], p2: [8, 46, 46], t2: [3, 7, 0] } },
       { id: 'rescue', t0: 76, t1: 86, clock: [470, 560], title: 'Rescue', short: 'Rescue', panel: 'mayday', select: 'F1', xray: 1, rate: 1.5,
         caps: [[76, 'Follow the line.'], [T.collapse, 'It falls. Nobody inside.'], [T.reach + 0.8, 'Out.']],
         cam: { seq: [[76, [-6, 50, 54], [0, 5, 0]], [78.4, [-26, 15, 13], [-12, 9.6, 5]], [79.8, [-16, 15, 14], [-2, 9.6, 5]], [81.2, [12, 15, 17], [16, 9.5, 3]], [83, [27, 15, 12], [21, 9.5, 0.5]], [86, [8, 46, 52], [4, 5, 0]]] } },
