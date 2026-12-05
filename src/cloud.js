@@ -52,7 +52,9 @@ const VERT = /* glsl */`
     vAlpha *= mix(1.0, 0.0, step(uCutY, position.y) * uShellFade);
     vec4 mv = modelViewMatrix * vec4(p, 1.0);
     gl_Position = projectionMatrix * mv;
-    gl_PointSize = max(1.3, uSize * (0.75 + 0.25 * aKind) * (1.0 + flash * 1.8) * uScale / -mv.z);
+    // points right in front of a first-person camera fade out and stay small
+    vAlpha *= smoothstep(1.5, 6.0, -mv.z);
+    gl_PointSize = clamp(uSize * (0.75 + 0.25 * aKind) * (1.0 + flash * 1.8) * uScale / -mv.z, 1.3, 9.0);
   }`;
 const FRAG = /* glsl */`
   varying vec3 vColor;

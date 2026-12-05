@@ -23,8 +23,9 @@ npm run build
 
 ## What is on screen
 
-1. **Intro** (five chapters): story, team, problem, opportunity, idea.
-2. **Demo** (the mission on a timeline): alarm, launch, one map, briefing, anchors, entry, Mayday, replay.
+1. **Intro** (six chapters, from the pitch deck): story with a 20 s timer, team, problem, difference, market, idea.
+2. **Demo** (the mission on a timeline). Every step has its own point of view: a drone, the engine, a firefighter's shoulder, a plan view. Drag to look around; the next step takes the camera back.
+3. **Close**: "So every rescuer comes home."
 
 Four scenes, chosen with the 1 to 4 picker at the top right or the URL hash:
 
@@ -35,7 +36,7 @@ Four scenes, chosen with the 1 to 4 picker at the top right or the URL hash:
    the crew guided on their visor, the survivor carried out.
 4. `#rescue`: the same rescue story inside the scanned hall.
 
-Keys: `←` `→` previous / next chapter, `Space` play / pause (starts the 20 s timer on the story
+Keys: `←` `→` previous / next chapter (the demo steps sit between the intro and the close), `Space` play / pause (starts the 20 s timer on the story
 chapter), `D` drift comparison, `M` Mayday. Drag the timeline to scrub. Click a drone or
 firefighter to see how its position is held.
 
@@ -43,7 +44,8 @@ firefighter to see how its position is held.
 
 | What | File |
 | --- | --- |
-| Intro text, numbers, team names and titles, assumptions, sources | `src/deck.js` |
+| Intro and closing text, numbers, team names and titles, assumptions, sources | `src/deck.js` |
+| Personal story photo (also on the closing slide) | `public/story/dad.jpg` |
 | Team photos | `public/team/1.jpg` to `4.jpg` (square or portrait) |
 | The mission: flight paths, timings, hazards, step texts, cameras | `src/scenario.js` |
 | The scan | `public/site/hall.glb` |
