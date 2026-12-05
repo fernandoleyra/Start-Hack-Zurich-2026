@@ -73,7 +73,7 @@ if (isScan) {
 }
 
 // ---------- state ----------
-const state = { ch: 0, t: 0, playing: false, phase: -1, selected: LEAD, localMaps: false, drift: 0, xray: 0, xrayGoal: 0, cut: 2, gain: 0.3, reveal: 1, storyT0: null, ox: 0, oy: 0 };
+const state = { ch: 0, t: 0, playing: false, phase: -1, selected: LEAD, localMaps: false, drift: 0, xray: 0, xrayGoal: 0, cut: 2, gain: 0.3, reveal: 1, storyT0: null, ox: 0, oy: 0, speed: 1 };
 const P = PHASES.length, E = OUTRO.length;
 const inIntro = () => state.ch < N || state.ch >= N + P; // text chapters: intro and closing
 const chapter = () => (state.ch < N ? INTRO[state.ch] : OUTRO[state.ch - N - P]);
@@ -95,7 +95,7 @@ function heading(u, t, out) {
 function goCam(c) {
   cam.selFollow = false; controls.autoRotate = false; cam.pov = null; cam.shot = null;
   // a shot: the camera glides from (p, t) to (p2, t2) over the step, framed for any screen shape
-  if (c.p2) { cam.shot = c; cam.follow = null; cam.tween = null; return; }
+  if (c.p2 || c.seq) { cam.shot = c; cam.follow = null; cam.tween = null; return; }
   if (c.pov) {
     cam.pov = c; cam.follow = null; cam.tween = null;
     const u = actors.byId[c.pov];
@@ -116,11 +116,14 @@ function updateCamera(dt) {
     if (tw.k >= 1) { if (tw.orbit) { controls.autoRotate = true; controls.autoRotateSpeed = tw.orbit; } cam.tween = null; }
   } else if (cam.shot) {
     const c = cam.shot, ph = PHASES[phaseAt(state.t)];
-    const k = smooth(ph.t0, ph.t1, state.t);
-    tmpB.set(c.t[0] + (c.t2[0] - c.t[0]) * k, c.t[1] + (c.t2[1] - c.t[1]) * k, c.t[2] + (c.t2[2] - c.t[2]) * k);
-    tmpA.set(c.p[0] + (c.p2[0] - c.p[0]) * k, c.p[1] + (c.p2[1] - c.p[1]) * k, c.p[2] + (c.p2[2] - c.p[2]) * k);
+    // a shot is either a glide (p -> p2) or a sequence of keyframes [t, position, target]
+    const keys = c.seq || [[ph.t0, c.p, c.t], [ph.t1, c.p2, c.t2]];
+    let i = 0; while (i < keys.length - 2 && state.t >= keys[i + 1][0]) i++;
+    const [ka, kb] = [keys[i], keys[i + 1]], k = smooth(ka[0], kb[0], state.t);
+    tmpB.set(ka[2][0] + (kb[2][0] - ka[2][0]) * k, ka[2][1] + (kb[2][1] - ka[2][1]) * k, ka[2][2] + (kb[2][2] - ka[2][2]) * k);
+    tmpA.set(ka[1][0] + (kb[1][0] - ka[1][0]) * k, ka[1][1] + (kb[1][1] - ka[1][1]) * k, ka[1][2] + (kb[1][2] - ka[1][2]) * k);
     tmpA.sub(tmpB).multiplyScalar(Math.max(1, 1.5 / camera.aspect)).add(tmpB); // narrow screens step back
-    const r = 1 - Math.exp(-dt * 2.6);
+    const r = 1 - Math.exp(-dt * (c.seq ? 4 : 2.6));
     camera.position.lerp(tmpA, r); controls.target.lerp(tmpB, r);
   } else if (cam.pov) {
     // first-person style: ride behind a unit and look where it is heading
@@ -169,20 +172,29 @@ function photoCard(ph) {
   img.src = ph.src;
   return f;
 }
+// TAM / SAM / SOM as nested circles, areas roughly to scale, bottom-aligned
+function ringsSvg(rings) {
+  const R = [100, 62, 26], cx = 110, base = 210;
+  return `<svg class="rings" viewBox="0 0 220 214" aria-hidden="true">${rings.map((r, i) => `<circle cx="${cx}" cy="${base - R[i]}" r="${R[i]}" class="r${i}"/>`).join('')}
+    ${rings.map((r, i) => `<text x="${cx}" y="${i === 2 ? base - R[2] + 5 : base - 2 * R[i] + (i ? 18 : 22)}" class="t${i}">${r.k}</text>`).join('')}</svg>`;
+}
 function renderIntro(c) {
   intro.className = `is-${c.kind}`;
   intro.replaceChildren();
   const add = (tag, cls, html) => intro.appendChild(el(tag, cls, html));
   state.storyT0 = null;
   if (c.kind === 'story') {
-    add('p', 'kicker', c.kicker);
-    add('p', 'display', c.quote);
-    add('p', 'by', c.by);
-    add('p', 'timer', `<i></i><span id="timer-txt">Space to start · ${c.seconds} s</span>`);
     intro.appendChild(photoCard(c.photo));
+    add('p', 'timer', '<i></i>');
     return;
   }
-  add('p', 'kicker', c.kicker);
+  if (c.kind === 'idea') {
+    add('h1', 'name', c.title);
+    const row = add('div', 'row', '<button type="button" class="cta" id="start-demo">Demo <svg viewBox="0 0 24 24"><path d="M5 3l16 9-16 9z"/></svg></button>');
+    row.querySelector('#start-demo').addEventListener('click', () => go(N));
+    return;
+  }
+  if (c.kicker) add('p', 'kicker', c.kicker);
   add('h1', '', c.title);
   if (c.kind === 'team') {
     const grid = add('div', 'team');
@@ -196,21 +208,13 @@ function renderIntro(c) {
       grid.appendChild(card);
     }
   } else if (c.kind === 'problem') {
-    add('div', 'split', c.groups.map((g) => `<div class="group"><h2>${g.h}</h2><div class="gs">${g.stats.map(stat).join('')}</div><p>${g.note}</p></div>`).join(''));
-    add('p', 'job', c.job);
+    add('div', 'stats', c.stats.map(stat).join(''));
+    add('p', 'job', c.line);
+    add('p', 'tags', c.tags.map((t) => `<span>${t}</span>`).join(''));
   } else if (c.kind === 'cols') {
     add('div', 'cols', c.cols.map((k) => `<div class="col ${k.tone}"><h2>${k.h}</h2>${k.lines.map((l) => `<p>${l}</p>`).join('')}</div>`).join(''));
-    add('p', 'job', c.foot);
   } else if (c.kind === 'market') {
-    add('div', 'stats', c.stats.map(stat).join(''));
-    add('div', 'model', `<div><p class="kicker">${c.model.label}</p><b>${c.model.sum}</b><p>${c.model.line}</p><p class="q">${c.model.note}</p></div>
-      <div><p class="kicker">${c.stepsLabel}</p><ol>${c.steps.map((x) => `<li>${x}</li>`).join('')}</ol><p class="q">${c.stepsNote}</p></div>`);
-  } else if (c.kind === 'idea') {
-    const lede = add('p', 'lede'); lede.dataset.idea = '1';
-    const row = add('div', 'row', `${switchHtml}<button type="button" class="cta" id="start-demo">Start the demo <svg viewBox="0 0 24 24"><path d="M5 3l16 9-16 9z"/></svg></button>`);
-    row.querySelector('#start-demo').addEventListener('click', () => go(N));
-    row.querySelectorAll('[data-mode]').forEach((b) => b.addEventListener('click', () => setLocal(b.dataset.mode === 'local')));
-    setLocal(true);
+    add('div', 'mkt', `<div class="mkt-n">${c.rings.map((r, i) => `<div class="mk r${i}"><small>${r.k}</small><b>${r.n}</b><p>${r.l}</p></div>`).join('')}</div>${ringsSvg(c.rings)}`);
   } else if (c.kind === 'close') {
     add('p', 'by', c.note);
     intro.appendChild(photoCard(c.photo));
@@ -273,6 +277,10 @@ function setPlaying(p) {
 }
 function seek(t) { state.t = Math.min(TOTAL, Math.max(0, t)); }
 $('play').addEventListener('click', () => setPlaying(!state.playing));
+// speed: 1x, 1.5x, 2x on top of each step's own pace
+const SPEEDS = [1, 1.5, 2];
+function setSpeed(v) { state.speed = v; $('speed').textContent = `${v}×`; }
+$('speed').addEventListener('click', () => setSpeed(SPEEDS[(SPEEDS.indexOf(state.speed) + 1) % SPEEDS.length]));
 
 // Drag along the timeline to scrub.
 const scrub = { down: false, moved: false, x0: 0 };
@@ -371,6 +379,7 @@ window.addEventListener('keydown', (e) => {
   } else if (k === 'ArrowRight' || k === 'PageDown') { e.preventDefault(); step(1); }
   else if (k === 'ArrowLeft' || k === 'PageUp') { e.preventDefault(); step(-1); }
   else if (k.toLowerCase() === 'd') setLocal(!state.localMaps);
+  else if (k.toLowerCase() === 'f') $('speed').click();
   else if (k.toLowerCase() === 'm' && !FILM && !inIntro() && !$('mayday').disabled) $('mayday').click();
 });
 
@@ -385,7 +394,6 @@ function refreshUI(force) {
       const k = state.storyT0 == null ? 0 : Math.min(1, (performance.now() - state.storyT0) / (c.seconds * 1000));
       intro.querySelector('.timer i')?.style.setProperty('--k', k);
       const txt = $('timer-txt');
-      if (txt && state.storyT0 != null) txt.textContent = k >= 1 ? `${c.seconds} s` : `${Math.ceil(c.seconds * (1 - k))} s`;
     }
     showBanner('');
     return;
@@ -429,15 +437,13 @@ function refreshUI(force) {
     $('panel').classList.toggle('is-drift', local);
     $('cov').textContent = local ? String(SCENE.DRONES.length) : cloud ? Math.round(cloud.countAt(t) / cloud.total * 100) : 0;
     $('cov').nextElementSibling.hidden = local;
-    $('cov-cap').textContent = local ? 'separate maps that do not line up' : FILM2 ? 'shared map · live at the external station' : `of the ${isScan ? 'hall' : SCENE.key === 'mall' ? 'mall' : 'building'} in one shared map`;
+    $('cov-cap').textContent = local ? 'maps that don’t line up' : FILM2 ? 'one shared map' : `of the ${isScan ? 'hall' : SCENE.key === 'mall' ? 'mall' : 'building'} in one shared map`;
     if (FILM2 && cloud) {
       const per = cloud.countByDrone(t);
       [...$('cov-bar').children].forEach((b, i) => { b.style.width = `${(per[i] / cloud.total * 100).toFixed(2)}%`; });
       $('cov-bar').classList.toggle('is-drift', local);
     }
-    $('mode-note').textContent = local
-      ? 'Without a trusted position every drone drifts a little more each second. Their measurements cannot be written into one map.'
-      : 'Every measurement carries a trusted position, so it is written straight into the map. Nothing to merge.';
+    $('mode-note').textContent = local ? 'Drift. No shared map.' : 'Exact position. One map.';
   } else $('panel').classList.remove('is-drift');
 
   if (ph.panel === 'brief') {
@@ -448,7 +454,7 @@ function refreshUI(force) {
     br.hidden = !plan;
     if (plan && actors.planIn) {
       br.querySelector('b').textContent = `Route in · ${Math.round(actors.planIn.length)} m`;
-      br.querySelector('span').textContent = `Way out · ${Math.round(plan.length)} m to a safe zone${t >= T.rescan ? ' · recalculated' : ''}`;
+      br.querySelector('span').textContent = `Way out · ${Math.round(plan.length)} m${t >= T.rescan ? ' · new' : ''}`;
       br.classList.toggle('is-new', t >= T.rescan && t < T.rescan + 6);
     } else if (plan) { br.querySelector('b').textContent = `Entrance ${plan.exit} · ${Math.round(plan.length)} m`; br.classList.toggle('is-new', t >= T.rescan && t < T.rescan + 8); br.querySelector('span').textContent = t >= T.rescan ? 'Route in and out, recalculated' : 'Route in and out'; }
   }
@@ -479,7 +485,7 @@ function refreshUI(force) {
   if (ph.panel === 'track') {
     const after = t >= SCENE.TRACK.door;
     const gps = $('trk-gps'); gps.textContent = after ? '✕ lost' : '● fix'; gps.className = after ? 'bad' : 'ok';
-    $('trk-note').textContent = after ? 'GPS is gone behind the concrete. Our position does not move.' : 'Outside: GPS and our tracking agree.';
+    $('trk-note').textContent = '';
     // accuracy over the step: ours flat, GPS falls apart at the door
     const x = (tt) => ((tt - ph.t0) / (ph.t1 - ph.t0) * 300).toFixed(1);
     const ours = [], g = [];
@@ -501,8 +507,8 @@ function refreshUI(force) {
       li.hidden = t < c.t;
       const done = t >= c.check[1];
       li.classList.toggle('is-done', done);
-      li.querySelector('span').textContent = done ? `confirmed by ${c.by.join(' + ')}` : t >= c.check[0] ? `checking · ${c.by.join(' + ')}` : 'candidate';
-      li.querySelector('b').textContent = done ? c.label : 'Heat signature';
+      li.querySelector('span').textContent = done ? c.by.join(' + ') : t >= c.check[0] ? `checking · ${c.by.join(' + ')}` : '';
+      li.querySelector('b').textContent = done ? c.label : 'Heat';
     });
   }
   if (ph.panel === 'mayday') {
@@ -556,7 +562,7 @@ function frame(now) {
   const dt = Math.min(0.1, (now - lastNow) / 1000); lastNow = now; wall += dt;
   const introNow = inIntro(), c = introNow ? chapter() : null;
   if (!introNow && state.playing) {
-    state.t += dt;
+    state.t += dt * state.speed * (PHASES[phaseAt(state.t)].rate || 1);
     if (state.t >= TOTAL) { state.t = TOTAL; setPlaying(false); }
   }
   const t = state.t;
@@ -582,6 +588,11 @@ function frame(now) {
   state.ox = ease(state.ox, introNow && wide ? -0.17 : 0, dt, 2.5); state.oy = ease(state.oy, introNow ? 0 : 0.13, dt, 2.5);
   camera.setViewOffset(cw, chh, state.ox * cw, state.oy * chh, cw, chh);
   actors.update(t, dt, wall);
+  if (FILM2) for (const u of actors.units) {
+    if (u.kind !== 'drone' && u.kind !== 'engine') continue;
+    const s = Math.min(4, Math.max(1, camera.position.distanceTo(u.g.position) / 60));
+    u.g.scale.setScalar(s);
+  }
   swarmFx?.update(t, dt, wall, introNow, introNow ? 0.6 : state.xray);
   if (phaseAt(t) === PHASES.length - 1) actors.showAllTracks();
   refreshUI(false);

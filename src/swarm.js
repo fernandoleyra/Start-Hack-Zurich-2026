@@ -8,6 +8,7 @@ import { LineGeometry } from 'three/examples/jsm/lines/LineGeometry.js';
 import { LineMaterial } from 'three/examples/jsm/lines/LineMaterial.js';
 import { SCENE, B, T, DRONES, DRONE_COLORS, ENGINE, posAt } from './scenario.js';
 import { desaturate } from './site.js';
+import { makeVictim, makeFlames, animateFlames, hazardSign } from './figures.js';
 
 const C = { fix: '#62d6ea', heat: '#ff6a3d', gas: '#f0c63a', safe: '#6fe08a', mayday: '#ff3347', bone: '#e9e6df', ash: '#9da1a3' };
 const rng = (seed) => { let s = seed; return () => ((s = (s * 16807) % 2147483647) - 1) / 2147483646; };
@@ -148,8 +149,7 @@ export function createSwarm(scene, labelRoot, actors) {
     const ring = new THREE.Mesh(new THREE.RingGeometry(1.4, 1.55, 40), basic(C.gas, 0.8)); ring.rotation.x = -Math.PI / 2;
     const mark = new THREE.Group();
     if (c.verdict === 'person' && !c.target) {
-      const m = new THREE.Mesh(new THREE.OctahedronGeometry(0.5), basic('#ffffff')); m.position.y = 1;
-      const s = sprite('#ffffff', 3); s.position.y = 1; mark.add(m, s);
+      const v = makeVictim(); v.scale.setScalar(1.3); mark.add(v);
     } else if (c.verdict === 'reject') {
       for (const a of [Math.PI / 4, -Math.PI / 4]) { const bar = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.12, 0.25), basic(C.ash)); bar.rotation.y = a; bar.position.y = 0.4; mark.add(bar); }
     }
@@ -159,45 +159,18 @@ export function createSwarm(scene, labelRoot, actors) {
     return { ...c, g, halo, ring, mark, lines, lab };
   });
 
-  // ---------- the hero drone: what every drone in the swarm carries ----------
-  const hero = new THREE.Group(); hero.position.set(...SCENE.HERO.p); fx.add(hero);
-  const callouts = [];
-  {
-    const shell = new THREE.MeshStandardMaterial({ color: '#d9dcdf', roughness: 0.55, metalness: 0.1 });
-    const dark = new THREE.MeshStandardMaterial({ color: '#3a3e43', roughness: 0.7 });
-    const body = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.42, 1.05), shell); hero.add(body);
-    const plate = new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.06, 0.8), dark); plate.position.y = 0.24; hero.add(plate);
-    const rotors = [];
-    for (const [sx, sz] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) {
-      const x = sx * 1.3, z = sz * 1.3;
-      const arm = new THREE.Mesh(new THREE.BoxGeometry(1.75, 0.12, 0.16), dark); arm.position.set(x / 2, 0, z / 2); arm.rotation.y = -Math.atan2(z, x); hero.add(arm);
-      const motor = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.15, 0.24, 16), dark); motor.position.set(x, 0.08, z); hero.add(motor);
-      const guard = new THREE.Mesh(new THREE.TorusGeometry(0.78, 0.035, 8, 48), basic(C.fix)); guard.rotation.x = Math.PI / 2; guard.position.set(x, 0.12, z); hero.add(guard);
-      const blades = new THREE.Group(); blades.position.set(x, 0.24, z);
-      for (const a of [0, Math.PI / 2]) { const b = new THREE.Mesh(new THREE.BoxGeometry(1.36, 0.02, 0.1), basic(C.bone, 0.85)); b.rotation.y = a; blades.add(b); }
-      hero.add(blades); rotors.push(blades);
-    }
-    hero.userData.rotors = rotors;
-    // protective cage: a rounded box of rails around everything
-    const cagePts = (y) => {
-      const pts = [], R = 0.9, hx = 2.25 - R, hz = 2.25 - R;
-      for (const [cx, cz, a0] of [[hx, hz, 0], [-hx, hz, Math.PI / 2], [-hx, -hz, Math.PI], [hx, -hz, Math.PI * 1.5]]) for (let i = 0; i <= 8; i++) { const a = a0 + (i / 8) * Math.PI / 2; pts.push(new THREE.Vector3(cx + Math.cos(a) * R, y, cz + Math.sin(a) * R)); }
-      pts.push(pts[0].clone()); return pts;
-    };
-    for (const y of [-0.3, 0.45]) hero.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(cagePts(y)), new THREE.LineBasicMaterial({ color: C.ash, transparent: true, opacity: 0.8 })));
-    // camera, sensors, antenna, positioning module
-    const cam = new THREE.Mesh(new THREE.SphereGeometry(0.2, 20, 14), basic(C.fix)); cam.position.set(0, 0, 0.6); hero.add(cam);
-    const thermal = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.14, 0.16), basic(C.heat)); thermal.position.set(-0.35, -0.24, 0.48); hero.add(thermal);
-    const radar = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.14, 0.16), basic('#b48cf2')); radar.position.set(0.35, -0.24, 0.48); hero.add(radar);
-    const gas = new THREE.Mesh(new THREE.SphereGeometry(0.11, 12, 10), basic(C.gas)); gas.position.set(-0.86, 0.05, 0.2); hero.add(gas);
-    const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.55, 8), basic(C.bone)); mast.position.set(0.3, 0.5, -0.3); hero.add(mast);
-    const tip = sprite(C.fix, 0.6); tip.position.set(0.3, 0.8, -0.3); hero.add(tip);
-    const pos = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.08, 0.34), basic(C.safe)); pos.position.set(-0.3, 0.3, -0.2); hero.add(pos);
-    const parts = [[-0.3, 0.42, -0.2], [0, 0.05, 0.75], [0.3, 0.9, -0.3], [2.3, 0.1, 0.9]];
-    (SCENE.DRONE_SPEC || []).forEach((sp, i) => {
-      const l = label('mark-call', String(i + 1)); l.local = new THREE.Vector3(...parts[i]); l.t = sp.t; callouts.push(l);
-    });
-  }
+  // ---------- close-up of drone D1: numbered callouts on its parts ----------
+  const callouts = (SCENE.DRONE_SPEC || []).map((sp, i) => { const l = label('mark-call', String(i + 1)); l.part = sp.part; l.t = sp.t; return l; });
+  const chipLab = label('mark mark-chip', 'Position chip · tracked ±2 cm');
+
+  // ---------- threats: flames in the fire, hazard signs over collapses ----------
+  const threats = SCENE.HAZARDS.map((h) => {
+    const [x0, x1, z0, z1] = h.box, y0 = h.level * B.floorH;
+    const g = new THREE.Group(); g.position.set((x0 + x1) / 2, y0, (z0 + z1) / 2); root.add(g);
+    if (h.kind === 'heat') { const f = makeFlames(x1 - x0 - 1, z1 - z0 - 1, 22); g.add(f); g.userData.flames = f; }
+    const sign = hazardSign(h.kind === 'heat' ? 0 : 2.6); sign.position.y = 4.3; if (h.kind !== 'heat') g.add(sign);
+    return { ...h, g, sign };
+  });
 
   // ---------- captions pinned in the scene ----------
   const marks = (SCENE.MARKS || []).map((m) => ({ ...m, lab: label(`mark ${m.cls}`, m.text) }));
@@ -208,9 +181,9 @@ export function createSwarm(scene, labelRoot, actors) {
       fx.visible = !intro;
       wallMat.opacity = 1 - 0.86 * xray; wallMat.depthWrite = xray < 0.05;
       // alarm: pulse and the truck's road so far
-      const call = inWin(t, 8, 12.5);
+      const call = inWin(t, 6, 10.5);
       callRing.visible = call;
-      if (call) { const k = ((t - 8) * 0.9) % 1; callRing.scale.setScalar(22 + k * 40); callRing.material.opacity = 0.8 * (1 - k); }
+      if (call) { const k = ((t - 6) * 0.9) % 1; callRing.scale.setScalar(14 + k * 26); callRing.material.opacity = 0.8 * (1 - k); }
       const tk = Math.max(0, Math.min(truckPts.length / 3 - 1, Math.floor((t - truckKeys[0][0]) / 0.25)));
       truckLine.visible = t >= truckKeys[0][0] && t < 76; truckLine.geometry.instanceCount = tk;
       // external station and its live links
@@ -248,16 +221,19 @@ export function createSwarm(scene, labelRoot, actors) {
         });
       }
       dashMat.dashSize = 0.6; // keep the dashes fixed in size
-      // hero drone
-      const [h0, h1] = SCENE.HERO.t;
-      hero.visible = inWin(t, h0 - 1, h1 + 0.6);
-      if (hero.visible) {
-        hero.rotation.y = Math.sin(wall * 0.3) * 0.12;
-        hero.position.y = SCENE.HERO.p[1] + Math.sin(wall * 1.6) * 0.06;
-        hero.userData.rotors.forEach((b, i) => { b.rotation.y = wall * (24 + i); });
+      // close-up callouts on D1's parts
+      const d1 = actors.byId.D1, body = d1.body; body.updateMatrixWorld(true);
+      const [h0, h1] = SCENE.HERO.t, near = inWin(t, h0, h1);
+      for (const l of callouts) { l.show = near && t >= l.t; if (l.show) { l.p.copy(body.userData.parts[l.part]).applyMatrix4(body.matrixWorld); l.dy = 0; } }
+      chipLab.show = near && t >= SCENE.HERO.chip;
+      if (chipLab.show) { chipLab.p.copy(body.userData.parts.chip).applyMatrix4(body.matrixWorld); chipLab.dy = -34; }
+      actors.focus = near ? 'D1' : null;
+      // threats
+      for (const h of threats) {
+        h.g.visible = t >= h.t && !intro;
+        if (h.g.userData.flames) animateFlames(h.g.userData.flames, wall);
+        h.sign.material.opacity = 0.75 + 0.25 * Math.sin(wall * 5);
       }
-      hero.updateMatrixWorld(true);
-      for (const l of callouts) { l.show = hero.visible && t >= l.t; l.p.copy(l.local).applyMatrix4(hero.matrixWorld); l.dy = 0; }
       // captions
       for (const m of marks) {
         let on = inWin(t, m.t0, m.t1);

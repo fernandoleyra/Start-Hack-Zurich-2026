@@ -390,3 +390,76 @@ h1, .display { font: 700 max(38px, calc(9 * var(--u)))/0.9 var(--display); text-
 @media (max-aspect-ratio: 1/1) {
   .is-intro .rail::before { content: ''; position: absolute; left: calc(-1 * var(--pad)); right: calc(-1 * var(--pad)); bottom: calc(-1 * var(--pad)); top: -28px; background: linear-gradient(to top, var(--soot) 70%, rgba(13, 15, 17, 0)); z-index: -1; }
 }
+
+/* =====================================================================
+   Deck, round 3: fewer words, bigger facts.
+   ===================================================================== */
+.brand b { letter-spacing: 0.06em; text-transform: none; }
+
+/* story: the photo, nothing else */
+#intro.is-story { padding-right: var(--pad) !important; align-items: center; justify-content: center; }
+.is-story .photo { position: relative; right: auto; top: auto; transform: none; order: 0; align-self: center;
+  height: calc(100vh - 2 * (var(--pad) * 0.7 + max(40px, calc(4.4 * var(--u)))) - max(56px, calc(6.2 * var(--u))));
+  max-height: none; width: auto; aspect-ratio: 4 / 5; max-width: 100%; }
+.is-story .timer { position: relative; width: min(100%, calc((100vh - 200px) * 0.8)); justify-content: center; }
+.is-story .timer i { width: 100%; }
+
+/* close: the only colour image */
+.is-close .photo img { filter: none; }
+
+/* problem */
+.tags { display: flex; flex-wrap: wrap; gap: max(6px, calc(0.6 * var(--u))); }
+.tags span { font: 500 max(11px, calc(0.95 * var(--u)))/1 var(--mono); letter-spacing: 0.06em; text-transform: uppercase; color: var(--bone); padding: max(7px, calc(0.6 * var(--u))) max(10px, calc(0.9 * var(--u))); border: 1px solid var(--line); }
+.is-problem .job, .is-cols .job { font-size: max(20px, calc(3 * var(--u))); max-width: 26em; color: var(--fix); }
+
+/* edge */
+.is-cols .col h2 { font-size: max(18px, calc(2.4 * var(--u))); }
+.is-cols .col p { font-size: max(16px, calc(2 * var(--u))); line-height: 1.25; }
+.is-cols .col.off p { color: var(--ash); }
+
+/* market: three numbers + nested circles */
+.mkt { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); gap: max(16px, calc(4 * var(--u))); align-items: center; width: 100%; }
+.mkt-n { display: grid; gap: max(10px, calc(1.6 * var(--u))); }
+.mk { display: grid; grid-template-columns: max(44px, calc(5 * var(--u))) auto 1fr; align-items: baseline; column-gap: max(12px, calc(1.6 * var(--u))); border-top: 1px solid var(--line); padding-top: max(8px, calc(1 * var(--u))); }
+.mk small { font: 500 max(12px, calc(1.1 * var(--u)))/1 var(--mono); letter-spacing: 0.08em; color: var(--ash); }
+.mk b { font: 700 max(40px, calc(7 * var(--u)))/0.95 var(--display); }
+.mk p { font-size: max(13px, calc(1.3 * var(--u))); color: var(--ash); }
+.mk.r2 b { color: var(--fix); }
+.rings { width: 100%; max-height: calc(40 * var(--u)); }
+.rings circle { fill: rgba(233, 230, 223, 0.04); stroke: rgba(233, 230, 223, 0.35); stroke-width: 1; vector-effect: non-scaling-stroke; }
+.rings circle.r1 { fill: rgba(233, 230, 223, 0.08); }
+.rings circle.r2 { fill: rgba(98, 214, 234, 0.35); stroke: var(--fix); }
+.rings text { font: 500 10px var(--mono); letter-spacing: 0.1em; fill: var(--ash); text-anchor: middle; }
+.rings text.t2 { fill: #06181c; font-weight: 700; }
+
+/* idea: the name */
+#intro.is-idea { align-items: flex-start; }
+.is-idea h1.name { font-size: max(80px, calc(22 * var(--u))); line-height: 0.85; text-transform: none; letter-spacing: -0.02em; }
+
+@media (max-aspect-ratio: 1/1) {
+  .is-story .photo { width: 100%; height: auto; max-height: calc(100vh - 220px); }
+  .mkt { grid-template-columns: 1fr; }
+  .rings { order: -1; max-height: 26vh; }
+  .mk { grid-template-columns: max(40px, calc(5 * var(--u))) 1fr; }
+  .mk p { grid-column: 2; }
+}
+
+/* speed, legend, chip label */
+#speed { flex: none; min-width: max(36px, calc(3 * var(--u))); height: max(28px, calc(2.4 * var(--u))); border: 1px solid var(--line); border-radius: 14px; font: 500 max(11px, calc(0.9 * var(--u)))/1 var(--mono); color: var(--bone); }
+#speed:hover { border-color: var(--bone); }
+.is-intro #speed { visibility: hidden; }
+#legend { position: absolute; right: var(--pad); top: calc(var(--pad) * 0.7 + max(30px, calc(2.8 * var(--u)))); display: none; gap: max(10px, calc(1.2 * var(--u))); font: 500 max(10.5px, calc(0.8 * var(--u)))/1 var(--mono); color: var(--ash); text-transform: uppercase; letter-spacing: 0.05em; }
+.is-demo.is-film2 #legend { display: flex; }
+#legend li { display: flex; align-items: center; gap: 6px; }
+#legend svg { width: max(16px, calc(1.4 * var(--u))); height: max(16px, calc(1.4 * var(--u))); fill: none; stroke: var(--bone); stroke-width: 1.6; }
+#legend .f { fill: var(--bone); stroke: none; }
+#legend .sand { fill: #c4ad7e; } #legend .w { fill: #fff; } #legend .heat { fill: var(--heat); } #legend .red { fill: var(--mayday); }
+#legend .s { stroke: #fff; stroke-width: 2.4; }
+.mark-chip { color: #06181c; background: var(--fix); border-color: var(--fix); text-transform: uppercase; font-weight: 600; }
+.mark-big { font-size: max(13px, calc(1.2 * var(--u))); padding: 8px 12px; }
+@media (max-width: 860px), (max-aspect-ratio: 1/1) { #legend { display: none !important; } }
+/* market fits 16:9 */
+.mk b { font-size: max(36px, calc(5.6 * var(--u))); }
+.rings { max-height: calc(32 * var(--u)); }
+.is-idea h1.name { white-space: nowrap; }
+@media (max-aspect-ratio: 1/1) { .is-idea h1.name { font-size: 30vw; } }

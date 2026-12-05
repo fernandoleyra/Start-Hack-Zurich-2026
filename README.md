@@ -1,4 +1,4 @@
-# LOTSE: one map, no drift
+# u-save
 
 Interactive 3D pitch environment for the u-blox challenge at START Hack Zurich 2026:
 *What would you build if positioning worked everywhere?*
@@ -23,7 +23,7 @@ npm run build
 
 ## What is on screen
 
-1. **Intro** (six chapters, from the pitch deck): story with a 20 s timer, team, problem, difference, market, idea.
+1. **Intro**: story (photo only, Space starts a 20 s timer), problem, team, edge, market (TAM/SAM/SOM), u-save.
 2. **Demo** (the mission on a timeline). Every step has its own point of view: a drone, the engine, a firefighter's shoulder, a plan view. Drag to look around; the next step takes the camera back.
 3. **Close**: "So every rescuer comes home."
 
@@ -40,6 +40,8 @@ Earlier versions are hidden from the interface but still open by URL hash:
 The slides use one screen-relative unit (`--u` in `src/style.css`), so they fill laptops,
 phones in either orientation and projectors (4:3, 16:9, 4K) without separate layouts.
 
+Speed: each step has its own pace (fast while searching, slow at the drone close-up); the 1× button or `F` sets 1×, 1.5× or 2× on top.
+
 Keys: `←` `→` previous / next chapter (the demo steps sit between the intro and the close), `Space` play / pause (starts the 20 s timer on the story
 chapter), `D` drift comparison, `M` Mayday. Drag the timeline to scrub. Click a drone or
 firefighter to see how its position is held.
@@ -49,7 +51,7 @@ firefighter to see how its position is held.
 | What | File |
 | --- | --- |
 | Intro and closing text, numbers, team names and titles, assumptions, sources | `src/deck.js` |
-| Personal story photo, Enes' father (also on the closing slide) | `public/story/father.jpg` |
+| Story photo, Enes' father (grey on the first slide, colour on the last) | `public/story/father.jpg` |
 | Team photos | `public/team/1.jpg` to `4.jpg` (square or portrait) |
 | The mission: flight paths, timings, hazards, step texts, cameras | `src/scenario.js` (`swarm()` for the film) |
 | Film-only visuals: city, hero drone, detections, station, pinned captions | `src/swarm.js` |

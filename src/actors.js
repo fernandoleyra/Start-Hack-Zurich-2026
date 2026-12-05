@@ -9,6 +9,9 @@ import {
   posAt, fixAt, isInside, anchorsAt, clockAt, ENGINE_ARRIVAL_CLOCK, fmtClock,
 } from './scenario.js';
 import { routeOut } from './egress.js';
+import { makeDrone, animateDrone, makeFirefighter, makeTruck, animateTruck, makeVictim } from './figures.js';
+const FIG = !!SCENE.film2; // recognisable figures instead of abstract markers
+export const DRONE_SCALE = 1.7, CREW_SCALE = 1.25;
 
 const C = { fix: '#62d6ea', heat: '#ff6a3d', gas: '#f0c63a', safe: '#6fe08a', mayday: '#ff3347', bone: '#e9e6df' };
 const TRAIL_DT = 0.25;
@@ -60,10 +63,12 @@ export function createActors(scene, labelRoot, renderer) {
   DRONES.forEach((d, i) => {
     const g = new THREE.Group();
     const tint = SCENE.beams ? DRONE_COLORS[i] : C.fix;
-    const body = new THREE.Mesh(new THREE.OctahedronGeometry(0.42), new THREE.MeshBasicMaterial({ color: '#f4f6f7' }));
-    const arms = new THREE.Mesh(new THREE.TorusGeometry(0.72, 0.045, 6, 20), new THREE.MeshBasicMaterial({ color: '#cfd6da' }));
+    const body = FIG ? makeDrone(tint) : new THREE.Mesh(new THREE.OctahedronGeometry(0.42), new THREE.MeshBasicMaterial({ color: '#f4f6f7' }));
+    if (FIG) body.scale.setScalar(DRONE_SCALE);
+    const arms = FIG ? new THREE.Object3D() : new THREE.Mesh(new THREE.TorusGeometry(0.72, 0.045, 6, 20), new THREE.MeshBasicMaterial({ color: '#cfd6da' }));
     arms.rotation.x = Math.PI / 2;
     const halo = sprite(tint, 2.6);
+    if (FIG) halo.material.opacity = 0.35;
     const plumb = new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3(0, -1, 0)]),
       new THREE.LineBasicMaterial({ color: '#b9c2c8', transparent: true, opacity: 0.28, depthWrite: false }));
     const ring = new THREE.Mesh(new THREE.RingGeometry(1.25, 1.42, 40), new THREE.MeshBasicMaterial({ color: C.fix, transparent: true, opacity: 0.9, side: THREE.DoubleSide, depthWrite: false }));
@@ -79,9 +84,11 @@ export function createActors(scene, labelRoot, renderer) {
 
   CREW.forEach((c) => {
     const g = new THREE.Group();
-    const bodyMat = new THREE.MeshBasicMaterial({ color: C.bone });
-    const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.34, 0.95, 4, 10), bodyMat); body.position.y = 0.85;
+    let bodyMat = new THREE.MeshBasicMaterial({ color: C.bone });
+    let body = new THREE.Mesh(new THREE.CapsuleGeometry(0.34, 0.95, 4, 10), bodyMat); body.position.y = 0.85;
+    if (FIG) { body = makeFirefighter(); body.scale.setScalar(CREW_SCALE); bodyMat = body.userData.gear; }
     const halo = sprite(C.bone, 2.2); halo.position.y = 0.9;
+    if (FIG) halo.material.opacity = 0.25;
     const disc = new THREE.Mesh(new THREE.CircleGeometry(1, 40), new THREE.MeshBasicMaterial({ color: C.bone, transparent: true, opacity: 0.16, depthWrite: false, side: THREE.DoubleSide }));
     disc.rotation.x = -Math.PI / 2; disc.position.y = 0.1;
     const edge = new THREE.Mesh(new THREE.RingGeometry(0.96, 1, 40), new THREE.MeshBasicMaterial({ color: C.bone, transparent: true, opacity: 0.7, depthWrite: false, side: THREE.DoubleSide }));
@@ -100,7 +107,8 @@ export function createActors(scene, labelRoot, renderer) {
     const glass = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.8, 2.2), new THREE.MeshBasicMaterial({ color: '#1c2226' })); glass.position.set(3.76, 2.0, 0);
     const top = new THREE.Mesh(new THREE.BoxGeometry(4.4, 0.25, 1.1), new THREE.MeshBasicMaterial({ color: '#b9bdc0' })); top.position.set(-1.3, 3.25, 0);
     const beacon = sprite('#6fa8ff', 3.2); beacon.position.set(2.6, 2.9, 0);
-    g.add(box, cab, glass, top, beacon); groups.units.add(g);
+    if (FIG) { const truck = makeTruck(); g.add(truck); g.userData.truck = truck; } else g.add(box, cab, glass, top, beacon);
+    groups.units.add(g);
     units.push({ ...ENGINE, kind: 'engine', g, beacon, p: [0, 0, 0], lab: label('tag-engine', 'E1'), state: {} });
   }
   const byId = Object.fromEntries(units.map((u) => [u.id, u]));
@@ -124,8 +132,9 @@ export function createActors(scene, labelRoot, renderer) {
 
   const person = new THREE.Group();
   {
-    const m = new THREE.Mesh(new THREE.OctahedronGeometry(0.55), new THREE.MeshBasicMaterial({ color: '#ffffff' })); m.position.y = 1;
-    const s = sprite('#ffffff', 4); s.position.y = 1;
+    const m = FIG ? makeVictim() : new THREE.Mesh(new THREE.OctahedronGeometry(0.55), new THREE.MeshBasicMaterial({ color: '#ffffff' }));
+    if (FIG) m.scale.setScalar(1.3); else m.position.y = 1;
+    const s = sprite('#ffffff', FIG ? 2.6 : 4); s.position.y = FIG ? 0.4 : 1; if (FIG) s.material.opacity = 0.45;
     const r = new THREE.Mesh(new THREE.RingGeometry(1.1, 1.22, 36), new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.8, side: THREE.DoubleSide, depthWrite: false }));
     r.rotation.x = -Math.PI / 2; r.position.y = 0.12;
     person.add(m, s, r); person.userData.ring = r; person.position.set(...PERSON.p); groups.hazards.add(person);
@@ -165,7 +174,7 @@ export function createActors(scene, labelRoot, renderer) {
   const v = new THREE.Vector3(), prev = [0, 0, 0];
   let routeClock = 0;
   const api = {
-    units, byId, groups, labels, manualMayday, onSelect: null, selected: null, showLabels: true, showRoutes: true, showHazards: true, intro: false, cut: 2,
+    units, byId, groups, labels, manualMayday, focus: null, onSelect: null, selected: null, showLabels: true, showRoutes: true, showHazards: true, intro: false, cut: 2,
     maydayActive(id, t) {
       if (id === 'F3' && t >= T.mayday && t < T.f3Out) return true;
       return manualMayday.has(id);
@@ -204,6 +213,12 @@ export function createActors(scene, labelRoot, renderer) {
           if (u.rescan && t >= u.rescan[0] && t < u.rescan[1]) status = 'Re-scan';
           u.state = { fix, status, anchored, scanning: !!scan };
           u.arms.rotation.z = wall * 9;
+          if (FIG) {
+            animateDrone(u.body, wall, api.focus === u.id ? 1 : 0);
+            u.halo.visible = api.focus !== u.id;
+            posAt(u.keys, t + 0.25, prev); const dx = prev[0] - u.p[0], dz = prev[2] - u.p[2];
+            if (dx * dx + dz * dz > 0.002) u.body.rotation.y = Math.atan2(dx, dz);
+          }
           u.ring.visible = anchored; u.ring.position.y = -0.5;
           const pulse = 1 + 0.18 * Math.sin(wall * 3 + u.index);
           u.ring.scale.setScalar(anchored ? pulse : 1);
@@ -240,7 +255,8 @@ export function createActors(scene, labelRoot, renderer) {
           if (mayday) status = 'MAYDAY';
           u.state = { fix, status, air, gas, mayday, onEngine, out };
           const col = mayday ? C.mayday : gas ? C.gas : C.bone;
-          u.bodyMat.color.set(col); u.halo.material.color.set(col); u.disc.material.color.set(col); u.edge.material.color.set(col);
+          u.bodyMat.color.set(FIG && !mayday && !gas ? '#c4ad7e' : col);
+          if (FIG && dx * dx + dz * dz > 0.003) u.body.rotation.y = Math.atan2(dx, dz); u.halo.material.color.set(col); u.disc.material.color.set(col); u.edge.material.color.set(col);
           const r = Math.max(0.5, fix.sigma * 2); // 2 sigma, true scale, with a visible minimum
           u.disc.scale.setScalar(r); u.edge.scale.setScalar(r);
           u.halo.scale.setScalar(mayday ? 3.4 + Math.sin(wall * 8) * 0.9 : sel ? 3.2 : 2.2);
@@ -251,6 +267,12 @@ export function createActors(scene, labelRoot, renderer) {
           if (fix.inside && live) for (const a of fix.anchors) link([u.p[0], u.p[1] + 1.2, u.p[2]], a.p);
         } else {
           u.beacon.material.opacity = 0.5 + 0.5 * Math.sin(wall * 14);
+          if (FIG) {
+            animateTruck(u.g.userData.truck, wall);
+            posAt(u.keys, t + 0.3, prev); const p0 = posAt(u.keys, t - 0.3, [0, 0, 0]);
+            const dx = prev[0] - p0[0], dz = prev[2] - p0[2];
+            if (dx * dx + dz * dz > 0.01) u.g.userData.truck.rotation.y = Math.atan2(-dz, dx);
+          }
           u.state = { fix: fixAt('engine', u.p, t), status: t >= T.engineArrives ? 'On scene' : live ? 'Approaching' : `Arrives in ${fmtClock(Math.max(0, ENGINE_ARRIVAL_CLOCK - clockAt(t)))}` };
           u.lab.dy = -26;
         }
