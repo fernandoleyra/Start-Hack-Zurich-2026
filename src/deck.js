@@ -53,9 +53,9 @@ export const INTRO = [
     id: 'market', kind: 'market', nav: 'Market',
     kicker: 'Market', title: 'Brigades pay. Insurers co-fund.',
     rings: [
-      { k: 'TAM', n: '€750M', l: 'all fire services, target regions' },
-      { k: 'SAM', n: '€115M', l: 'industrial + large city brigades' },
-      { k: 'SOM', n: '€3M', l: 'ARR in 5 years' },
+      { k: 'TAM', n: '€750M', l: '' },
+      { k: 'SAM', n: '€115M', l: '' },
+      { k: 'SOM', n: '€3M', l: '' },
     ],
   },
   { id: 'idea', kind: 'idea', nav: 'u-save', title: BRAND.name },

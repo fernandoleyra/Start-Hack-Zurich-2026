@@ -216,7 +216,7 @@ function renderIntro(c) {
   } else if (c.kind === 'cols') {
     add('div', 'cols', c.cols.map((k) => `<div class="col ${k.tone}"><h2>${k.h}</h2>${k.lines.map((l) => `<p>${l}</p>`).join('')}</div>`).join(''));
   } else if (c.kind === 'market') {
-    add('div', 'mkt', `<div class="mkt-n">${c.rings.map((r, i) => `<div class="mk r${i}"><small>${r.k}</small><b>${r.n}</b><p>${r.l}</p></div>`).join('')}</div>${ringsSvg(c.rings)}`);
+    add('div', 'mkt', `<div class="mkt-n">${c.rings.map((r, i) => `<div class="mk r${i}"><small>${r.k}</small><b>${r.n}</b>${r.l ? `<p>${r.l}</p>` : ''}</div>`).join('')}</div>${ringsSvg(c.rings)}`);
   } else if (c.kind === 'close') {
     add('p', 'by', c.note);
     intro.appendChild(photoCard(c.photo));
