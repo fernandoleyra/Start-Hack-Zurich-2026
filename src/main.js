@@ -50,7 +50,8 @@ function setCloud(shellPts, interiorPts) {
 if (isScan) {
   // The photogrammetry: seen from outside its near walls and ceiling are culled, so the
   // room reads like a model with the lid off. Every vertex lights up when a drone sees it.
-  loadSiteModel(`./site/${SCENE.site.file}`, SCENE.site.file, { raw: true, dollhouse: true, reveal: true }).then((obj) => {
+  // VITE_SCAN_URL lets a host that cannot serve .glb files point at the scan elsewhere.
+  loadSiteModel(import.meta.env.VITE_SCAN_URL || `./site/${SCENE.site.file}`, SCENE.site.file, { raw: true, dollhouse: true, reveal: true }).then((obj) => {
     obj.traverse((o) => {
       if (!o.isMesh) return;
       const src = o.geometry.attributes.position, n = src.count, pos = new Float32Array(n * 3), v = new THREE.Vector3();
