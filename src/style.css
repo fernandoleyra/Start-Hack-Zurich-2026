@@ -486,3 +486,33 @@ h1, .display { font: 700 max(38px, calc(9 * var(--u)))/0.9 var(--display); text-
 .no-cursor, .no-cursor * { cursor: none !important; }
 .mark-solid { background: var(--safe); color: #07210f; border-color: var(--safe); font-weight: 700; }
 .mark-solid-red { background: var(--mayday); color: #fff; border-color: var(--mayday); font-weight: 700; }
+
+/* iPhone outgoing emergency call */
+.mark.mark-phone { width: max(150px, calc(13 * var(--u))); aspect-ratio: 9 / 19.5; padding: 0; border-radius: max(24px, calc(2.2 * var(--u)));
+  border: max(4px, calc(0.38 * var(--u))) solid #1b1c1f; outline: 1px solid #4a4d52;
+  background: radial-gradient(120% 80% at 50% 0%, #3d3f45 0%, #1e1f23 55%, #121315 100%);
+  display: block; overflow: hidden; color: #fff; font-family: -apple-system, 'SF Pro Display', 'Helvetica Neue', Arial, sans-serif; text-transform: none; letter-spacing: 0;
+  box-shadow: 0 30px 60px rgba(0,0,0,.6); }
+.mark-phone > * { position: absolute; left: 0; right: 0; }
+.mark-phone .ip-island { top: 3.2%; left: 33%; right: 33%; height: 4.4%; border-radius: 99px; background: #000; }
+.mark-phone .ip-status { top: 3.6%; display: flex; justify-content: space-between; padding: 0 12%; font-size: max(8px, calc(0.68 * var(--u))); font-weight: 600; }
+.mark-phone .ip-status em { width: 1.8em; height: 0.8em; border: 1px solid #fff; border-radius: 3px; }
+.mark-phone .ip-top { top: 14%; display: flex; flex-direction: column; align-items: center; gap: 0.25em; }
+.mark-phone .ip-top small { font-size: max(8px, calc(0.68 * var(--u))); color: #ff453a; font-weight: 600; }
+.mark-phone .ip-top b { font-size: max(26px, calc(2.6 * var(--u))); font-weight: 400; line-height: 1.05; }
+.mark-phone .ip-calling { font-style: normal; font-size: max(9px, calc(0.78 * var(--u))); color: rgba(255,255,255,.65); animation: ipdots 1.4s infinite; }
+@keyframes ipdots { 50% { opacity: 0.35; } }
+.mark-phone .ip-grid { top: 47%; padding: 0 11%; display: grid; grid-template-columns: repeat(3, 1fr); gap: 7% 0; justify-items: center; }
+.mark-phone .ip-b { display: flex; flex-direction: column; align-items: center; gap: 0.3em; }
+.mark-phone .ip-b i { width: max(26px, calc(2.4 * var(--u))); aspect-ratio: 1; border-radius: 50%; background: rgba(255,255,255,.16); display: grid; place-items: center; }
+.mark-phone .ip-b svg { width: 52%; height: 52%; fill: #fff; color: #fff; }
+.mark-phone .ip-b small { font-size: max(6.5px, calc(0.52 * var(--u))); color: rgba(255,255,255,.85); }
+.mark-phone .ip-end { bottom: 7%; left: 50%; right: auto; transform: translateX(-50%); width: max(32px, calc(2.9 * var(--u))); aspect-ratio: 1; border-radius: 50%; background: #ff3b30; display: grid; place-items: center; }
+.mark-phone .ip-end svg { width: 60%; height: 60%; fill: #fff; }
+.mark-phone b, .mark-phone small, .mark-phone em { font-family: inherit; text-transform: none; letter-spacing: 0; animation: none; }
+.mark-phone .ip-status b { font-size: max(8px, calc(0.68 * var(--u))); font-weight: 600; line-height: 1; color: #fff; }
+.mark-phone .ip-status em { color: transparent; }
+.mark-phone .ip-top small { font-family: inherit; }
+.mark-phone .ip-top b { font-family: inherit; color: #fff; letter-spacing: 0.01em; }
+.mark-phone .ip-calling { color: rgba(255,255,255,.65) !important; animation: ipdots 1.4s infinite !important; }
+.mark-phone .ip-b small { font-family: inherit; color: rgba(255,255,255,.85); }

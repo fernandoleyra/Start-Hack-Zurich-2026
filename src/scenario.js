@@ -626,7 +626,7 @@ function swarm() {
   const TOP = Y(2) + 3;
   const MARKS = [
     ...[[-20, Y(2), -8], [12, Y(1), -8], [-6, 0, 8], [20, Y(2), 6]].map(([x, y, z]) => ({ t0: 0, t1: T.mapStart + 2, p: [x, y + 1, z], text: '?', cls: 'mark-q' })),
-    { t0: 6, t1: 10.2, p: [14, 3, 17], text: '112', cls: 'mark-phone', html: '<i class="ph-notch"></i><small>Emergency call</small><b>112</b><em>calling…</em><span class="ph-btn"></span>' },
+    { t0: 6, t1: 10.2, p: [14, 9, 12], text: '112', cls: 'mark-phone', html: '<span class="ip-island"></span><span class="ip-status"><b>9:41</b><em></em></span><span class="ip-top"><small>Emergency call</small><b>112</b><em class="ip-calling">calling…</em></span><span class="ip-grid"><span class="ip-b"><i><svg viewBox="0 0 24 24"><path d="M12 3a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3z"/><path d="M6 11a6 6 0 0 0 12 0M12 17v4M4 4l16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></i><small>mute</small></span><span class="ip-b"><i><svg viewBox="0 0 24 24"><circle cx="7" cy="5" r="1.7"/><circle cx="12" cy="5" r="1.7"/><circle cx="17" cy="5" r="1.7"/><circle cx="7" cy="10" r="1.7"/><circle cx="12" cy="10" r="1.7"/><circle cx="17" cy="10" r="1.7"/><circle cx="7" cy="15" r="1.7"/><circle cx="12" cy="15" r="1.7"/><circle cx="17" cy="15" r="1.7"/><circle cx="12" cy="20" r="1.7"/></svg></i><small>keypad</small></span><span class="ip-b"><i><svg viewBox="0 0 24 24"><path d="M4 9h4l5-4v14l-5-4H4z"/><path d="M16 8a5 5 0 0 1 0 8M18.5 5.5a8.5 8.5 0 0 1 0 13" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></i><small>audio</small></span><span class="ip-b"><i><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></i><small>add</small></span><span class="ip-b"><i><svg viewBox="0 0 24 24"><rect x="3" y="7" width="12" height="10" rx="2.5"/><path d="M15 11l6-3.5v9L15 13z"/></svg></i><small>FaceTime</small></span><span class="ip-b"><i><svg viewBox="0 0 24 24"><circle cx="12" cy="8.5" r="3.6"/><path d="M5 20a7 7 0 0 1 14 0z"/></svg></i><small>contacts</small></span></span><span class="ip-end"><svg viewBox="0 0 24 24"><path d="M3.5 13.5c4.6-4.4 12.4-4.4 17 0l-2.2 2.6-3.6-1.4V12a11 11 0 0 0-5.4 0v2.7l-3.6 1.4z"/></svg></span>' },
     { t0: 9.8, t1: 13, p: [STATION_FIRE[0] + 4, 2, STATION_FIRE[2] + 16], text: 'Fire brigade', cls: 'mark-alert' },
     { t0: 9.8, t1: 13, p: [HUB[0], HUB[1] + 18, HUB[2]], text: 'Drone swarm', cls: 'mark-fix' },
     { t0: 12.6, t1: 19, follow: 'D1', dy: 8, text: 'Swarm · straight line', cls: 'mark-fix' },
@@ -668,17 +668,17 @@ function swarm() {
     ENGINE: { id: 'E1', role: 'Truck 2', keys: [[6, STATION_FIRE[0], 0, 150], [T.launch, STATION_FIRE[0], 0, 150], [11.2, STATION_FIRE[0] + 3, 0, 160], [34, -40, 0, 160], [T.engineArrives, -40, 0, 4]] },
     ENGINE_ARRIVAL_CLOCK: 447,
     PHASES: [
-      { id: 'incident', t0: 0, t1: 6, clock: [0, 15], title: 'Mall collapse. Fire.', short: 'Incident', xray: 0.3,
+      { id: 'incident', t0: 0, t1: 6, clock: [0, 15], title: 'Mall collapse. Fire.', short: 'Incident', xray: 0.3, rate: 1.7,
         caps: [[0, 'Fires on three levels. Nobody knows what is inside.']],
         cam: { p: [10, 44, 64], t: [0, 5, 0], p2: [8, 40, 58], t2: [0, 5, 0] } },
-      { id: 'alarm', t0: 6, t1: 19, clock: [15, 150], title: 'The call', short: 'Call', xray: 0.45,
+      { id: 'alarm', t0: 6, t1: 19, clock: [15, 150], title: 'The call', short: 'Call', xray: 0.45, rate: 1.45,
         caps: [[6, '112: the mall is on fire.'], [9.8, 'Truck and drones leave together.'], [13.4, 'Drones fly straight. Trucks drive.'], [T.onSite, 'Drones arrive first.']],
         cam: { seq: [
           [6, [22, 74, 60], [0, 4, 2]], [9, [18, 66, 54], [0, 4, 2]],
           [9.8, [-92, 34, 198], [-128, 8, 150]], [12.6, [-96, 46, 200], [-126, 12, 146]],
           [14, [-92, 350, 51], [-92, 0, 50]], [19, [-88, 370, 51], [-88, 0, 50]],
         ] } },
-      { id: 'entry', t0: 19, t1: 26, clock: [150, 190], title: 'Through the door', short: 'Entry', panel: 'track', xray: 0.7,
+      { id: 'entry', t0: 19, t1: 26, clock: [150, 190], title: 'Through the door', short: 'Entry', panel: 'track', xray: 0.7, rate: 1.4,
         caps: [[19, 'In through doors and windows.'], [21.6, 'GPS lost. Position kept.']],
         cam: { p: [-42, 12, 14], t: [-27, 2, 1], p2: [-36, 9, 10.5], t2: [-25, 2, 0.5] } },
       { id: 'drone', t0: 26, t1: 33, clock: [190, 200], title: 'Inside every drone', short: 'The drone', panel: 'drone', xray: 0.7, rate: 0.55,
@@ -714,7 +714,6 @@ function swarm() {
       { id: 'fire4', kind: 'heat', level: 1, box: [-13, -7, -2.6, 2.6], t: 0, label: 'Fire', nolabel: true },
       { id: 'fire5', kind: 'heat', level: 1, box: [14, 18, -11.5, -8], t: 0, label: 'Fire', nolabel: true },
       { id: 'fire6', kind: 'heat', level: 0, box: [12, 16, 7.5, 11], t: 0, label: 'Fire', nolabel: true },
-      { id: 'rubble0', kind: 'collapse', level: 0, box: [1, 7, -6.5, 6.5], t: 4, label: 'Collapse · garage' },
       { id: 'rubble1', kind: 'collapse', level: 1, box: [1, 7, -6.5, 6.5], t: 4, label: 'Collapse' },
       { id: 'collapse', kind: 'collapse', level: 2, box: [9, 15, -6.4, -3.6], t: T.rescan, label: 'Danger · moving', t2: T.collapse, label2: 'Collapsed' },
     ],
@@ -727,7 +726,7 @@ function swarm() {
     ],
     BRIEFING: [
       { t: 36, text: 'Fire · 6 spots on 3 levels', src: 'thermal', tone: 'heat' },
-      { t: 38, text: 'Collapse · garage + level 1', src: 'D1 + D2', tone: 'heat' },
+      { t: 38, text: 'Collapse · level 1', src: 'D2 camera', tone: 'heat' },
       { t: T.personSeen, text: '1 person alive · level 2', src: 'thermal + radar', tone: 'fix' },
       { t: T.personSeen, text: 'Hot pipe · rejected', src: 'D3 + D4', tone: 'gas' },
       { t: T.rescan, text: 'L2 corridor moving · avoid', src: 'D4 re-scan', tone: 'heat' },
@@ -741,7 +740,7 @@ function swarm() {
       nodes, edges,
       penalty: () => 0,
       // the collapse cuts the garage and level 1 in two; later the level 2 north corridor moves
-      blocked: (e, t) => (t >= 4 && [0, 1].some((l) => cut(e, k(l, 'T2'), k(l, 'T3')) || cut(e, k(l, 'B2'), k(l, 'B3'))))
+      blocked: (e, t) => (t >= 4 && [1].some((l) => cut(e, k(l, 'T2'), k(l, 'T3')) || cut(e, k(l, 'B2'), k(l, 'B3'))))
         || (t >= T.rescan && cut(e, '2:T3', '2:T4')),
     },
     INT_BAND: 2.2,
