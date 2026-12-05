@@ -342,7 +342,7 @@ SCENES.forEach(([key, name], i) => {
   b.setAttribute('aria-pressed', key === SCENE.key);
   b.addEventListener('click', () => {
     if (key === SCENE.key) return;
-    try { sessionStorage.setItem('lotse-ch', String(Math.min(Math.max(state.ch, N), N + P - 1))); } catch { /* storage not available */ }
+    try { sessionStorage.setItem('lotse-ch', String(Math.min(Math.max(state.ch, N), N + P - 1))); sessionStorage.setItem('lotse-ch-once', String(Math.min(Math.max(state.ch, N), N + P - 1))); } catch { /* storage not available */ }
     location.hash = key;
     location.reload();
   });
@@ -608,7 +608,8 @@ function frame(now) {
 function start(saved) {
   resize();
   let ch = 0;
-  try { ch = +(sessionStorage.getItem('lotse-ch') || 0); } catch { /* storage not available */ }
+  // always open on the first slide; only the scene switch hands a chapter over
+  try { ch = +(sessionStorage.getItem('lotse-ch-once') || 0); sessionStorage.removeItem('lotse-ch-once'); } catch { /* storage not available */ }
   if (typeof saved?.ch === 'number') ch = saved.ch;
   actors.update(0, 0.2, 0);
   go(ch);
