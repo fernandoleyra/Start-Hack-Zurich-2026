@@ -196,8 +196,9 @@ export function createSwarm(scene, labelRoot, actors) {
     const [x0, x1, z0, z1] = h.box, y0 = h.level * B.floorH;
     const g = new THREE.Group(); g.position.set((x0 + x1) / 2, y0, (z0 + z1) / 2); root.add(g);
     if (h.kind === 'heat') {
-      const f = makeFlames(x1 - x0 - 1, z1 - z0 - 1, 22); g.add(f); g.userData.flames = f;
-      if (h.level === B.floors - 1) { const roof = makeFlames(x1 - x0 - 3, z1 - z0 - 1, 16, 9); roof.position.y = B.floorH + 0.1; roof.scale.set(1, 1.6, 1); g.add(roof); g.userData.roof = roof; }
+      // small, scattered flames: readable, not a wall of colour
+      const n = Math.max(4, Math.round((x1 - x0) * (z1 - z0) / 4));
+      const f = makeFlames(x1 - x0 - 0.8, z1 - z0 - 0.8, n, 3 + h.id.length * 7); f.scale.set(0.55, 0.5, 0.55); g.add(f); g.userData.flames = f;
     }
     const sign = hazardSign(h.kind === 'heat' ? 0 : 2.6); sign.position.y = 4.3; if (h.kind !== 'heat') g.add(sign);
     return { ...h, g, sign };

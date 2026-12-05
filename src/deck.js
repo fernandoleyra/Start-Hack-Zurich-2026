@@ -62,7 +62,7 @@ export const INTRO = [
 ];
 
 export const OUTRO = [
-  { id: 'close', kind: 'close', nav: 'Close', title: 'So every hero comes back home.', note: `${BRAND.name} · ${TEAM.name}`, photo: STORY_PHOTO },
+  { id: 'close', kind: 'close', nav: 'Close', title: 'Now every hero comes back home.', note: `${BRAND.name} · ${TEAM.name}`, photo: STORY_PHOTO },
 ];
 
 // Shown in the Assumptions dialog.

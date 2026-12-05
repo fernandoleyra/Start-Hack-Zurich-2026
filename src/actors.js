@@ -160,6 +160,8 @@ export function createActors(scene, labelRoot, renderer) {
   const routes = new Map(); // id -> { line, sig }
   const routeMat = fat(C.safe, 5, { opacity: 0.95, dashed: true });
   const routeSolid = fat(C.safe, 5, { opacity: 0.95 });
+  const routeOld = fat(C.mayday, 7, { opacity: 0.95, dashed: true }); // the route that was just blocked
+  let oldRoute = null;
   function setRoute(id, r, mat = routeMat) {
     let slot = routes.get(id);
     if (!r) { if (slot) { scene.remove(slot.line); slot.line.geometry.dispose(); routes.delete(id); } return; }
@@ -292,7 +294,7 @@ export function createActors(scene, labelRoot, renderer) {
       // hazards
       for (const h of hz) {
         const on = t >= h.t && h.level <= api.cut;
-        h.g.visible = on; h.lab.show = on;
+        h.g.visible = on && !(FIG && h.kind === 'heat'); h.lab.show = on && !h.nolabel; // film: flames only, no orange box
         if (!on) continue;
         const fresh = Math.exp(-(t - h.t) * 0.6);
         const breathe = h.kind === 'heat' ? 0.05 * Math.sin(wall * 4) : 0;
@@ -301,7 +303,7 @@ export function createActors(scene, labelRoot, renderer) {
       }
       const fireK = Math.min(1, 0.55 + t / 160);
       fireGlow.material.opacity = (0.13 + 0.04 * Math.sin(wall * 7) + 0.03 * Math.sin(wall * 13)) * fireK * (SCENE.fireGlow || 1);
-      fireLight.intensity = 180 * fireK * (0.8 + 0.2 * Math.sin(wall * 9));
+      fireLight.intensity = 180 * fireK * (0.8 + 0.2 * Math.sin(wall * 9)) * Math.min(1, SCENE.fireGlow || 1);
 const carrier = PERSON.carriedBy && t >= PERSON.rescued ? byId[PERSON.carriedBy] : null;
       const pOn = t >= PERSON.t && (t < PERSON.rescued || !!carrier) && api.cut >= 2;
       person.visible = pOn && !carrier; personLab.show = pOn;
@@ -335,9 +337,17 @@ const carrier = PERSON.carriedBy && t >= PERSON.rescued ? byId[PERSON.carriedBy]
           const inOn = t >= plan.from && t < plan.untilIn && !api.intro;
           api.planIn = t >= plan.from ? routeOut(PERSON.p, t, plan.inExit) : null;
           setRoute('planIn', inOn ? api.planIn : null, routeSolid);
+          // reroute: the old way in stays on screen in red until the corridor falls
+          if (!oldRoute && T.rescan) oldRoute = routeOut(PERSON.p, T.rescan - 0.05, plan.inExit);
+          setRoute('planOld', !api.intro && t >= T.rescan && t < T.collapse + 1.5 ? oldRoute : null, routeOld);
         }
       }
       routeMat.dashOffset = -wall * 2.2;
+      routeOld.dashOffset = -wall * 3;
+      // the new route flashes bold for a few seconds after the reroute
+      const fresh = T.rescan != null && t >= T.rescan && t < T.rescan + 6 && !api.intro;
+      routeSolid.linewidth = fresh ? 9 + 4 * Math.sin(wall * 8) : 5;
+      routeSolid.color.set(fresh && Math.sin(wall * 8) > 0 ? '#c8ffd6' : C.safe);
     },
     // Project labels to the screen.
     layout(camera, w, h) {
