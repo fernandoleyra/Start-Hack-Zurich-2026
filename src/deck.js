@@ -1,16 +1,15 @@
 // Everything the audience reads before the demo starts. Edit this file only:
 // the order of INTRO is the order on stage.
 //
-// Team photos: drop square images into public/team/ as 1.jpg, 2.jpg, 3.jpg, 4.jpg.
-// Until a photo exists the card shows the member's initials.
+// Team photos: public/team/1.jpg to 4.jpg (4:5 portrait). Without a photo the card shows initials.
 
 export const TEAM = {
   name: 'Team Basil',
   members: [
-    { name: 'Name Surname', title: 'Role', photo: './team/1.jpg' },
-    { name: 'Name Surname', title: 'Role', photo: './team/2.jpg' },
-    { name: 'Name Surname', title: 'Role', photo: './team/3.jpg' },
-    { name: 'Name Surname', title: 'Role', photo: './team/4.jpg' },
+    { name: 'Loris', title: 'Analyst', photo: './team/1.jpg' },
+    { name: 'Enes', title: 'Sales & GTM', photo: './team/2.jpg' },
+    { name: 'Constantin', title: 'R&D', photo: './team/3.jpg' },
+    { name: 'Fernando', title: 'Innovation', photo: './team/4.jpg' },
   ],
 };
 
