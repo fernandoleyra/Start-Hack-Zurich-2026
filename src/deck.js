@@ -31,7 +31,7 @@ export const INTRO = [
   { id: 'story', kind: 'story', nav: 'Story', seconds: 20, photo: STORY_PHOTO },
   {
     id: 'problem', kind: 'problem', nav: 'Problem',
-    kicker: 'The problem', title: 'They go in blind.',
+    kicker: 'The problem', title: 'They go into the unknown.',
     stats: [
       { n: '9.8%', l: 'of firefighter deaths: lost or trapped', s: 'USFA' },
       { n: '53,575', l: 'firefighter injuries, US, 2024', s: 'NFPA' },
