@@ -57,6 +57,12 @@ export const INTRO = [
       { k: 'SAM', n: '€115M', l: '' },
       { k: 'SOM', n: '€3M', l: '' },
     ],
+    // left graphic: the market the drones themselves sell into, growing every year
+    growth: {
+      h: 'Firefighting drones', unit: '$B', s: 'Market reports 2025: $1.3–2.1B, +9–12% a year. Midpoint, our projection.',
+      bars: [[2025, 1.7], [2026, 1.87], [2027, 2.06], [2028, 2.26], [2029, 2.49], [2030, 2.74]],
+    },
+    insurance: { n: '21%', l: 'of corporate insurance losses are fire', s: 'Allianz' },
   },
   { id: 'idea', kind: 'idea', nav: 'u-save', title: BRAND.name },
 ];

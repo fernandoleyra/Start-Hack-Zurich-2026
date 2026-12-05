@@ -516,3 +516,30 @@ h1, .display { font: 700 max(38px, calc(9 * var(--u)))/0.9 var(--display); text-
 .mark-phone .ip-top b { font-family: inherit; color: #fff; letter-spacing: 0.01em; }
 .mark-phone .ip-calling { color: rgba(255,255,255,.65) !important; animation: ipdots 1.4s infinite !important; }
 .mark-phone .ip-b small { font-family: inherit; color: rgba(255,255,255,.85); }
+
+/* market: growth chart + insurance fact (left), TAM/SAM/SOM with numbers (right) */
+.mkt { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: end; }
+.mkt-l { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); gap: max(14px, calc(2.6 * var(--u))); align-items: end; }
+.mk-g, .mk-i { border-top: 1px solid var(--line); padding-top: max(10px, calc(1 * var(--u))); }
+.mk-g small, .mk-i small { display: block; margin-top: max(6px, calc(0.6 * var(--u))); font: 400 max(10px, calc(0.8 * var(--u)))/1.35 var(--mono); color: var(--ash); }
+.growth { width: 100%; margin-top: max(8px, calc(1 * var(--u))); overflow: visible; }
+.growth rect { fill: rgba(98, 214, 234, 0.35); }
+.growth rect.hi { fill: var(--fix); }
+.growth text { font: 500 11px var(--mono); fill: var(--ash); text-anchor: middle; }
+.growth text.v { font: 700 16px var(--display); fill: var(--bone); }
+.mk-i b { display: block; font: 700 max(40px, calc(6.4 * var(--u)))/0.95 var(--display); color: var(--heat); }
+.mk-i p { margin-top: max(6px, calc(0.6 * var(--u))); font-size: max(13px, calc(1.3 * var(--u))); line-height: 1.3; }
+.rings { max-height: calc(38 * var(--u)); }
+.rings text.k { font: 500 9px var(--mono); letter-spacing: 0.12em; fill: var(--ash); text-anchor: middle; }
+.rings text.n { font: 700 20px var(--display); fill: var(--bone); text-anchor: middle; }
+.rings text.n2 { font-size: 15px; fill: #06181c; }
+.rings text.k2 { fill: #06181c; font-weight: 700; font-size: 7px; }
+@media (max-aspect-ratio: 1/1) {
+  .mkt { grid-template-columns: 1fr; }
+  .mkt-l { grid-template-columns: 1fr 1fr; }
+  .rings { order: 0; max-height: 30vh; }
+}
+.rings { max-height: calc(30 * var(--u)); }
+.rings text.n { font-family: 'Barlow Condensed', var(--display); font-weight: 700; letter-spacing: 0; }
+.growth { max-height: calc(15 * var(--u)); }
+.is-market { gap: max(12px, calc(1.8 * var(--u))) !important; }

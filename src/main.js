@@ -176,9 +176,25 @@ function photoCard(ph) {
 }
 // TAM / SAM / SOM as nested circles, areas roughly to scale, bottom-aligned
 function ringsSvg(rings) {
-  const R = [100, 62, 26], cx = 110, base = 210;
+  const R = [100, 64, 30], cx = 110, base = 210;
+  const lab = (r, i) => {
+    const y = i === 2 ? base - R[2] : base - 2 * R[i] + (i ? 20 : 24);
+    return `<text x="${cx}" y="${y - (i === 2 ? 5 : 0)}" class="k k${i}">${r.k}</text><text x="${cx}" y="${y + (i === 2 ? 10 : 16)}" class="n n${i}">${r.n}</text>`;
+  };
   return `<svg class="rings" viewBox="0 0 220 214" aria-hidden="true">${rings.map((r, i) => `<circle cx="${cx}" cy="${base - R[i]}" r="${R[i]}" class="r${i}"/>`).join('')}
-    ${rings.map((r, i) => `<text x="${cx}" y="${i === 2 ? base - R[2] + 5 : base - 2 * R[i] + (i ? 18 : 22)}" class="t${i}">${r.k}</text>`).join('')}</svg>`;
+    ${rings.map(lab).join('')}</svg>`;
+}
+// growth bars: one hue, the first and last value labelled, nothing else
+function growthSvg(g) {
+  const W = 300, H = 170, pad = 22, bw = 34, max = Math.max(...g.bars.map((b) => b[1]));
+  const step = (W - bw) / (g.bars.length - 1);
+  const bars = g.bars.map(([yr, v], i) => {
+    const h = (v / max) * (H - pad * 2), x = i * step, y = H - pad - h, end = i === 0 || i === g.bars.length - 1;
+    return `<rect x="${x}" y="${y}" width="${bw}" height="${h}" rx="2" class="${end ? 'hi' : ''}"/>
+      ${end ? `<text x="${x + bw / 2}" y="${y - 7}" class="v">${g.unit === '$B' ? '$' : ''}${v.toFixed(1)}B</text>` : ''}
+      <text x="${x + bw / 2}" y="${H - 6}" class="yr">${String(yr).slice(2)}</text>`;
+  }).join('');
+  return `<svg class="growth" viewBox="0 0 ${W} ${H}" aria-hidden="true">${bars}</svg>`;
 }
 function renderIntro(c) {
   intro.className = `is-${c.kind}`;
@@ -216,7 +232,10 @@ function renderIntro(c) {
   } else if (c.kind === 'cols') {
     add('div', 'cols', c.cols.map((k) => `<div class="col ${k.tone}"><h2>${k.h}</h2>${k.lines.map((l) => `<p>${l}</p>`).join('')}</div>`).join(''));
   } else if (c.kind === 'market') {
-    add('div', 'mkt', `<div class="mkt-n">${c.rings.map((r, i) => `<div class="mk r${i}"><small>${r.k}</small><b>${r.n}</b>${r.l ? `<p>${r.l}</p>` : ''}</div>`).join('')}</div>${ringsSvg(c.rings)}`);
+    add('div', 'mkt', `<div class="mkt-l">
+        <div class="mk-g"><p class="kicker">${c.growth.h}</p>${growthSvg(c.growth)}<small>${c.growth.s}</small></div>
+        <div class="mk-i"><b>${c.insurance.n}</b><p>${c.insurance.l}</p><small>${c.insurance.s}</small></div>
+      </div>${ringsSvg(c.rings)}`);
   } else if (c.kind === 'close') {
     add('p', 'by', c.note);
     intro.appendChild(photoCard(c.photo));
