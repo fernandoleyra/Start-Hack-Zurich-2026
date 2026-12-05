@@ -196,6 +196,30 @@ function growthSvg(g) {
   }).join('');
   return `<svg class="growth" viewBox="0 0 ${W} ${H}" aria-hidden="true">${bars}</svg>`;
 }
+// Edge slide pictures. Same floor plan cut in four (one piece per drone colour).
+// Today: the pieces drift apart and overlap. u-save: they fit, and one room glows red (it moved).
+const EDGE_COLS = ['#3fd9f5', '#ff4fd0', '#f7e04a', '#5fe98a'];
+function edgeSvg(on) {
+  const W = 300, H = 200, x0 = 50, y0 = 30, w = 200, h = 140;
+  const pieces = [[0, 0], [1, 0], [0, 1], [1, 1]];
+  const drift = [[-16, -10, -7], [14, -14, 6], [-12, 16, 5], [18, 12, -8]];
+  const room = (px, py) => {
+    const X = x0 + px * w / 2, Y = y0 + py * h / 2, pw = w / 2, ph = h / 2;
+    return `<rect x="${X}" y="${Y}" width="${pw}" height="${ph}"/><path d="M${X + pw * 0.5} ${Y}v${ph * 0.6}M${X} ${Y + ph * 0.55}h${pw * 0.35}"/>`;
+  };
+  const g = pieces.map(([px, py], i) => {
+    const [dx, dy, rot] = on ? [0, 0, 0] : drift[i];
+    const cx = x0 + (px + 0.5) * w / 2, cy = y0 + (py + 0.5) * h / 2;
+    return `<g class="pc" style="--c:${EDGE_COLS[i]}" transform="translate(${dx} ${dy}) rotate(${rot} ${cx} ${cy})">${room(px, py)}</g>`;
+  }).join('');
+  const drones = pieces.map(([px, py], i) => {
+    const cx = x0 + (px + 0.5) * w / 2 + (on ? 0 : drift[i][0]), cy = y0 + (py + 0.5) * h / 2 + (on ? 0 : drift[i][1]);
+    return `<g class="dr" style="--c:${EDGE_COLS[i]}" transform="translate(${cx} ${cy})">${[[-5, -5], [5, -5], [-5, 5], [5, 5]].map(([a, b]) => `<circle cx="${a}" cy="${b}" r="3.6"/>`).join('')}<rect x="-2.5" y="-2.5" width="5" height="5"/></g>`;
+  }).join('');
+  const alert = on ? `<rect class="moved" x="${x0 + w / 2 + 6}" y="${y0 + 6}" width="${w / 2 - 34}" height="${h / 2 * 0.5}"/><text class="mv" x="${x0 + w * 0.75 - 14}" y="${y0 - 8}">moved</text>` : '';
+  const warn = on ? '' : `<text class="q" x="${W - 30}" y="${H - 14}">?</text><text class="q" x="24" y="34">?</text>`;
+  return `<svg viewBox="0 0 ${W} ${H}" aria-hidden="true">${on ? `<rect class="frame" x="${x0}" y="${y0}" width="${w}" height="${h}"/>` : ''}${g}${alert}${drones}${warn}</svg>`;
+}
 function renderIntro(c) {
   intro.className = `is-${c.kind}`;
   intro.replaceChildren();
@@ -229,6 +253,10 @@ function renderIntro(c) {
     add('div', 'stats', c.stats.map(stat).join(''));
     add('p', 'job', c.line);
     add('p', 'tags', c.tags.map((t) => `<span>${t}</span>`).join(''));
+  } else if (c.kind === 'edge') {
+    add('div', 'edge2', `<div class="ed off"><div class="ed-fig">${edgeSvg(false)}</div><h2>${c.off.h}</h2><p>${c.off.line}</p></div>
+      <div class="ed-arrow" aria-hidden="true">→</div>
+      <div class="ed on"><div class="ed-fig">${edgeSvg(true)}</div><h2>${c.on.h}</h2><p>${c.on.line}</p></div>`);
   } else if (c.kind === 'cols') {
     add('div', 'cols', c.cols.map((k) => `<div class="col ${k.tone}"><h2>${k.h}</h2>${k.lines.map((l) => `<p>${l}</p>`).join('')}</div>`).join(''));
   } else if (c.kind === 'market') {

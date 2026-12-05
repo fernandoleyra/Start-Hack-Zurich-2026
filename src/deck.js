@@ -42,12 +42,11 @@ export const INTRO = [
   },
   { id: 'team', kind: 'team', nav: 'Team', kicker: BRAND.event, title: TEAM.name },
   {
-    id: 'edge', kind: 'cols', nav: 'Edge',
+    id: 'edge', kind: 'edge', nav: 'Edge',
     kicker: 'Our edge', title: 'Reliable map of uncertain environments.',
-    cols: [
-      { tone: 'off', h: 'Today', lines: ['Each drone maps alone.', 'Maps drift. They can’t be merged.'] },
-      { tone: 'on', h: 'u-save', lines: ['Exact position: every point lands in one map with its exact place and time.', 'Faster search.', 'Self-healing: walls, ceilings and heat re-checked on every pass.', 'So movement and spatial anomalies show up: something moved = danger.'] },
-    ],
+    // read in 3 seconds: two pictures, a few words each
+    off: { h: 'Today', line: '4 drones · 4 maps · drift' },
+    on: { h: 'u-save', line: '4 drones · 1 map · movement = danger' },
   },
   {
     id: 'market', kind: 'market', nav: 'Market',
