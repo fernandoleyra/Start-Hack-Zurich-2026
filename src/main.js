@@ -232,10 +232,11 @@ function renderIntro(c) {
   } else if (c.kind === 'cols') {
     add('div', 'cols', c.cols.map((k) => `<div class="col ${k.tone}"><h2>${k.h}</h2>${k.lines.map((l) => `<p>${l}</p>`).join('')}</div>`).join(''));
   } else if (c.kind === 'market') {
-    add('div', 'mkt', `<div class="mkt-l">
-        <div class="mk-g"><p class="kicker">${c.growth.h}</p>${growthSvg(c.growth)}<small>${c.growth.s}</small></div>
-        <div class="mk-i"><b>${c.insurance.n}</b><p>${c.insurance.l}</p><small>${c.insurance.s}</small></div>
-      </div>${ringsSvg(c.rings)}`);
+    // three equal cells on one grid: label on top, graphic in the same-height box, source at the bottom
+    add('div', 'mkt3', `
+      <div class="cell"><p class="kicker">${c.growth.h}</p><div class="fig">${growthSvg(c.growth)}</div><small>${c.growth.s}</small></div>
+      <div class="cell"><p class="kicker">Insurance</p><div class="fig fig-n"><b>${c.insurance.n}</b><p>${c.insurance.l}</p></div><small>${c.insurance.s}</small></div>
+      <div class="cell"><p class="kicker">TAM · SAM · SOM</p><div class="fig">${ringsSvg(c.rings)}</div><small>Own estimates</small></div>`);
   } else if (c.kind === 'close') {
     add('p', 'by', c.note);
     intro.appendChild(photoCard(c.photo));

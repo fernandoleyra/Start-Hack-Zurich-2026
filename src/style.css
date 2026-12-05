@@ -543,3 +543,23 @@ h1, .display { font: 700 max(38px, calc(9 * var(--u)))/0.9 var(--display); text-
 .rings text.n { font-family: 'Barlow Condensed', var(--display); font-weight: 700; letter-spacing: 0; }
 .growth { max-height: calc(15 * var(--u)); }
 .is-market { gap: max(12px, calc(1.8 * var(--u))) !important; }
+
+/* market: three aligned cells */
+.mkt3 { display: grid; grid-template-columns: 1.15fr 0.85fr 1fr; gap: max(16px, calc(3.2 * var(--u))); width: 100%; margin-top: max(10px, calc(2 * var(--u))); }
+.mkt3 .cell { display: grid; grid-template-rows: auto 1fr auto; gap: max(10px, calc(1.2 * var(--u))); border-top: 1px solid var(--line); padding-top: max(10px, calc(1.1 * var(--u))); min-width: 0; }
+.mkt3 .cell:last-child { border-top-color: var(--fix); }
+.mkt3 .fig { height: calc(27 * var(--u)); display: flex; align-items: flex-end; justify-content: center; min-height: 140px; }
+.mkt3 .fig svg { width: 100%; height: 100%; max-height: none; }
+.mkt3 .fig-n { flex-direction: column; align-items: flex-start; justify-content: flex-end; }
+.mkt3 .fig-n b { font: 700 max(56px, calc(11 * var(--u)))/0.85 var(--display); color: var(--heat); }
+.mkt3 .fig-n p { margin-top: max(8px, calc(1 * var(--u))); font-size: max(14px, calc(1.6 * var(--u))); line-height: 1.25; max-width: 14em; }
+.mkt3 small { font: 400 max(10px, calc(0.8 * var(--u)))/1.35 var(--mono); color: var(--ash); }
+.mkt3 .growth { max-height: none; margin: 0; }
+.mkt3 .rings { max-height: none; }
+@media (max-aspect-ratio: 1/1) {
+  .mkt3 { grid-template-columns: 1fr 1fr; }
+  .mkt3 .cell:last-child { grid-column: 1 / -1; }
+  .mkt3 .fig { height: 18vh; }
+  .mkt3 .cell:last-child .fig { height: 26vh; }
+}
+.mkt3 .fig { height: calc(21 * var(--u)); } .mkt3 .fig-n b { font-size: max(56px, calc(9.5 * var(--u))); } .is-market h1 { font-size: max(32px, calc(5.2 * var(--u))) !important; }
