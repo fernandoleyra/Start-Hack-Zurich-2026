@@ -665,7 +665,7 @@ function swarm() {
       { id: 'F2', role: 'Rescue team', keys: f2, air0: 300, airRate: 2.4 },
       { id: 'F3', role: 'Rescue team', keys: f3, air0: 300, airRate: 2.6 },
     ],
-    ENGINE: { id: 'E1', role: 'Truck 2', keys: [[6, STATION_FIRE[0], 0, 150], [T.launch, STATION_FIRE[0], 0, 150], [11.2, STATION_FIRE[0] + 3, 0, 160], [34, -40, 0, 160], [T.engineArrives, -40, 0, 4]] },
+    ENGINE: { id: 'E1', role: 'Truck 2', keys: [[6, STATION_FIRE[0], 0, 150], [T.launch, STATION_FIRE[0], 0, 150], [11, STATION_FIRE[0] + 3, 0, 160], [21, -40, 0, 160], [52, -40, 0, 34], [T.engineArrives, -40, 0, 4]] },
     ENGINE_ARRIVAL_CLOCK: 447,
     PHASES: [
       { id: 'incident', t0: 0, t1: 6, clock: [0, 15], title: 'Mall collapse. Fire.', short: 'Incident', xray: 0.3, rate: 1.7,
@@ -681,7 +681,7 @@ function swarm() {
       { id: 'entry', t0: 19, t1: 26, clock: [150, 190], title: 'Through the door', short: 'Entry', panel: 'track', xray: 0.7, rate: 1.4,
         caps: [[19, 'In through doors and windows.'], [21.6, 'GPS lost. Position kept.']],
         cam: { p: [-42, 12, 14], t: [-27, 2, 1], p2: [-36, 9, 10.5], t2: [-25, 2, 0.5] } },
-      { id: 'drone', t0: 26, t1: 33, clock: [190, 200], title: 'Inside every drone', short: 'The drone', panel: 'drone', xray: 0.7, rate: 0.55,
+      { id: 'drone', t0: 26, t1: 33, clock: [190, 200], title: 'Inside every drone', short: 'The drone', panel: 'drone', xray: 0.7, rate: 0.85,
         caps: [[26, 'Small. Many. Cheap.'], [26.6, 'The chip: exact position, everywhere.'], [30.6, 'That is what lets them share one map.']],
         cam: { seq: [
           [26, [-16, 7.5, 9], [-24, 2.6, 0]], [28.2, [-19.8, 5.2, 4.6], [-24, 2.7, 0]],
