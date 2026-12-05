@@ -733,9 +733,7 @@ function swarm() {
     ],
     PLAN: { from: T.route, until: T.out, untilIn: T.reach, inExit: 'A', outExit: 'B' },
     WATCH_BRIEF: 'Follow the line.',
-    EVENTS: [
-      { t0: T.rescan + 1.5, t1: 76, tone: 'safe', text: 'New route sent to the team.' },
-    ],
+    EVENTS: [],
     GRAPH: {
       nodes, edges,
       penalty: () => 0,
