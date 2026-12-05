@@ -205,7 +205,8 @@ function edgeSvg(on) {
   const drift = [[-16, -10, -7], [14, -14, 6], [-12, 16, 5], [18, 12, -8]];
   const room = (px, py) => {
     const X = x0 + px * w / 2, Y = y0 + py * h / 2, pw = w / 2, ph = h / 2;
-    return `<rect x="${X}" y="${Y}" width="${pw}" height="${ph}"/><path d="M${X + pw * 0.5} ${Y}v${ph * 0.6}M${X} ${Y + ph * 0.55}h${pw * 0.35}"/>`;
+    // interior walls kept clear of the drone in the middle, each with a doorway gap
+    return `<rect x="${X}" y="${Y}" width="${pw}" height="${ph}"/><path class="iw" d="M${X + pw * 0.22} ${Y}v${ph * 0.32}M${X + pw * 0.62} ${Y + ph * 0.78}h${pw * 0.38}"/>`;
   };
   const g = pieces.map(([px, py], i) => {
     const [dx, dy, rot] = on ? [0, 0, 0] : drift[i];

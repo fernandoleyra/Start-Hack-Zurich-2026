@@ -594,3 +594,4 @@ h1, .display { font: 700 max(38px, calc(9 * var(--u)))/0.9 var(--display); text-
 @media (max-aspect-ratio: 1/1) { .is-edge h1 { font-size: 9vw !important; } .ed-fig { height: 17vh; min-height: 0; } .edge2 { gap: 6px; } }
 .ed-fig { display: flex; justify-content: center; align-items: center; }
 .ed-fig svg { height: 100%; width: auto; flex: none; max-width: 100%; }
+.ed .pc path.iw { stroke-width: 1.2; opacity: 0.55; }
