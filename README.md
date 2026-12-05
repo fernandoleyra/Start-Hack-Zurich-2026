@@ -116,6 +116,29 @@ After changing anything, rebuild the file:
 npm run export
 ```
 
+## Render the demo video
+
+One command renders the whole presentation (slides, the full demo at its real pace, the close)
+to `export/u-save-demo.mp4`, about 80 seconds, frame by frame so it is always smooth.
+
+Needs [ffmpeg](https://ffmpeg.org) (Mac: `brew install ffmpeg`) and Google Chrome.
+
+```bash
+npm install
+```
+
+```bash
+npm run video
+```
+
+Full HD instead of 1280×720:
+
+```bash
+WIDTH=1920 HEIGHT=1080 npm run video
+```
+
+Without Google Chrome, install Playwright's browser once with `npx playwright install chromium`.
+
 ## How it is built
 
 - **three.js** (WebGL) for the 3D scene, **Vite** for the build, plain JavaScript, no framework.
