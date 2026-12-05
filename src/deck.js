@@ -46,7 +46,7 @@ export const INTRO = [
     kicker: 'Our edge', title: 'Reliable map of uncertain environments.',
     cols: [
       { tone: 'off', h: 'Today', lines: ['Each drone maps alone.', 'Maps drift. They can’t be merged.'] },
-      { tone: 'on', h: 'u-save', lines: ['Exact position: every point lands in one map with its exact place and time.', 'Faster search.', 'Self-healing: walls, ceilings and heat re-checked on every pass.', 'So drift and spatial anomalies show up: something moved = danger.'] },
+      { tone: 'on', h: 'u-save', lines: ['Exact position: every point lands in one map with its exact place and time.', 'Faster search.', 'Self-healing: walls, ceilings and heat re-checked on every pass.', 'So movement and spatial anomalies show up: something moved = danger.'] },
     ],
   },
   {
