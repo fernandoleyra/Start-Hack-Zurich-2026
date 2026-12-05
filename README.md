@@ -49,7 +49,7 @@ firefighter to see how its position is held.
 | What | File |
 | --- | --- |
 | Intro and closing text, numbers, team names and titles, assumptions, sources | `src/deck.js` |
-| Personal story photo (also on the closing slide) | `public/story/dad.jpg` |
+| Personal story photo, Enes' father (also on the closing slide) | `public/story/father.jpg` |
 | Team photos | `public/team/1.jpg` to `4.jpg` (square or portrait) |
 | The mission: flight paths, timings, hazards, step texts, cameras | `src/scenario.js` (`swarm()` for the film) |
 | Film-only visuals: city, hero drone, detections, station, pinned captions | `src/swarm.js` |

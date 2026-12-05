@@ -3,7 +3,7 @@
 //
 // Photos (4:5 portrait, shown in black and white):
 //   public/team/1.jpg to 4.jpg   the team, in the order of TEAM.members
-//   public/story/dad.jpg         the personal story, also used on the closing slide
+//   public/story/father.jpg      Enes' father, firefighter: the personal story, also on the closing slide
 // Without a photo the card shows a placeholder.
 
 export const BRAND = { name: 'LOTSE', tagline: 'One shared brain for rescue drone swarms', event: 'START Hack 2026 × u-blox' };
@@ -18,14 +18,14 @@ export const TEAM = {
   ],
 };
 
-const STORY_PHOTO = { src: './story/dad.jpg', alt: 'Photo: Dad in his fire brigade uniform' };
+const STORY_PHOTO = { src: './story/father.jpg', alt: 'Photo: Enes’ father in his fire brigade gear (public/story/father.jpg)' };
 
 export const INTRO = [
   {
     id: 'story', kind: 'story', nav: 'Story', seconds: 20,
     kicker: 'Into the unknown',
     quote: 'Our drones only see the outside. Then we know nothing.',
-    by: 'Plant fire brigade, thyssenkrupp Rasselstein',
+    by: 'Enes’ father · firefighter, plant fire brigade, thyssenkrupp Rasselstein',
     photo: STORY_PHOTO,
   },
   {
