@@ -196,30 +196,30 @@ function growthSvg(g) {
   }).join('');
   return `<svg class="growth" viewBox="0 0 ${W} ${H}" aria-hidden="true">${bars}</svg>`;
 }
-// Edge slide pictures. Same floor plan cut in four (one piece per drone colour).
-// Today: the pieces drift apart and overlap. u-save: they fit, and one room glows red (it moved).
+// Edge slide pictures: four map pieces, each a different size and shape, one per drone colour.
+// Today they drift apart and tilt. u-save: they tile one floor plan, and one room pulses red (it moved).
 const EDGE_COLS = ['#3fd9f5', '#ff4fd0', '#f7e04a', '#5fe98a'];
+// polygons in the 200 x 140 plan; together they cover it exactly
+const EDGE_P = [
+  { pts: [[0, 0], [120, 0], [120, 50], [70, 50], [70, 85], [0, 85]], c: [42, 38] },                       // L-shape
+  { pts: [[120, 0], [200, 0], [200, 70], [120, 50]], c: [162, 28] },                                       // slanted quad
+  { pts: [[0, 85], [70, 85], [70, 50], [120, 50], [120, 100], [150, 100], [150, 140], [0, 140]], c: [62, 112] }, // stepped
+  { pts: [[120, 50], [200, 70], [200, 140], [150, 140], [150, 100], [120, 100]], c: [172, 98] },           // notched
+];
 function edgeSvg(on) {
   const W = 300, H = 200, x0 = 50, y0 = 30, w = 200, h = 140;
-  const pieces = [[0, 0], [1, 0], [0, 1], [1, 1]];
-  const drift = [[-16, -10, -7], [14, -14, 6], [-12, 16, 5], [18, 12, -8]];
-  const room = (px, py) => {
-    const X = x0 + px * w / 2, Y = y0 + py * h / 2, pw = w / 2, ph = h / 2;
-    // interior walls kept clear of the drone in the middle, each with a doorway gap
-    return `<rect x="${X}" y="${Y}" width="${pw}" height="${ph}"/><path class="iw" d="M${X + pw * 0.22} ${Y}v${ph * 0.32}M${X + pw * 0.62} ${Y + ph * 0.78}h${pw * 0.38}"/>`;
-  };
-  const g = pieces.map(([px, py], i) => {
+  const drift = [[-22, -14, -8], [28, -20, 9], [-18, 22, 6], [26, 16, -10]];
+  const g = EDGE_P.map((p, i) => {
     const [dx, dy, rot] = on ? [0, 0, 0] : drift[i];
-    const cx = x0 + (px + 0.5) * w / 2, cy = y0 + (py + 0.5) * h / 2;
-    return `<g class="pc" style="--c:${EDGE_COLS[i]}" transform="translate(${dx} ${dy}) rotate(${rot} ${cx} ${cy})">${room(px, py)}</g>`;
+    const cx = x0 + p.c[0], cy = y0 + p.c[1];
+    const pts = p.pts.map(([x, y]) => `${x0 + x},${y0 + y}`).join(' ');
+    const drone = [[-5, -5], [5, -5], [-5, 5], [5, 5]].map(([a2, b2]) => `<circle cx="${cx + a2}" cy="${cy + b2}" r="3.6"/>`).join('');
+    return `<g class="pc" style="--c:${EDGE_COLS[i]}" transform="translate(${dx} ${dy}) rotate(${rot} ${cx} ${cy})"><polygon points="${pts}"/>
+      <g class="dr">${drone}<rect x="${cx - 2.5}" y="${cy - 2.5}" width="5" height="5"/></g></g>`;
   }).join('');
-  const drones = pieces.map(([px, py], i) => {
-    const cx = x0 + (px + 0.5) * w / 2 + (on ? 0 : drift[i][0]), cy = y0 + (py + 0.5) * h / 2 + (on ? 0 : drift[i][1]);
-    return `<g class="dr" style="--c:${EDGE_COLS[i]}" transform="translate(${cx} ${cy})">${[[-5, -5], [5, -5], [-5, 5], [5, 5]].map(([a, b]) => `<circle cx="${a}" cy="${b}" r="3.6"/>`).join('')}<rect x="-2.5" y="-2.5" width="5" height="5"/></g>`;
-  }).join('');
-  const alert = on ? `<rect class="moved" x="${x0 + w / 2 + 6}" y="${y0 + 6}" width="${w / 2 - 34}" height="${h / 2 * 0.5}"/><text class="mv" x="${x0 + w * 0.75 - 14}" y="${y0 - 8}">moved</text>` : '';
-  const warn = on ? '' : `<text class="q" x="${W - 30}" y="${H - 14}">?</text><text class="q" x="24" y="34">?</text>`;
-  return `<svg viewBox="0 0 ${W} ${H}" aria-hidden="true">${on ? `<rect class="frame" x="${x0}" y="${y0}" width="${w}" height="${h}"/>` : ''}${g}${alert}${drones}${warn}</svg>`;
+  const alert = on ? `<rect class="moved" x="${x0 + 128}" y="${y0 + 7}" width="64" height="38"/><text class="mv" x="${x0 + 160}" y="${y0 - 8}">moved</text>` : '';
+  const warn = on ? '' : `<text class="q" x="${W - 22}" y="${H - 4}">?</text><text class="q" x="18" y="24">?</text>`;
+  return `<svg viewBox="0 0 ${W} ${H}" aria-hidden="true">${on ? `<rect class="frame" x="${x0}" y="${y0}" width="${w}" height="${h}"/>` : ''}${g}${alert}${warn}</svg>`;
 }
 function renderIntro(c) {
   intro.className = `is-${c.kind}`;
