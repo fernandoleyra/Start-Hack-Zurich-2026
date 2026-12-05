@@ -10,7 +10,7 @@ const VERT = /* glsl */`
   attribute float aKind;
   attribute float aZone;
   attribute float aHeat;
-  uniform float uTime, uDrift, uSize, uScale, uCollapseT, uRescanT, uShellFade, uCutY, uHeatT, uT0, uBeam, uKeep, uFloorH;
+  uniform float uTime, uDrift, uSize, uScale, uCollapseT, uRescanT, uShellFade, uCutY, uHeatT, uT0, uBeam, uKeep, uFloorH, uMerge;
   uniform vec3 uOffsets[6];
   uniform vec3 uColors[6];
   uniform vec3 uShared;
@@ -53,6 +53,8 @@ const VERT = /* glsl */`
       vAlpha = seen * mix(0.35, 0.95, known);
     }
     vAlpha *= mix(1.0, 0.0, step(uCutY, position.y) * uShellFade);
+    // merged: the scans become the clay model; only what moved keeps its points
+    vAlpha *= mix(1.0 - uMerge, 1.0, step(0.5, aZone));
     vec4 mv = modelViewMatrix * vec4(p, 1.0);
     gl_Position = projectionMatrix * mv;
     // points right in front of a first-person camera fade out and stay small
@@ -145,7 +147,7 @@ export function buildCloud(shellPts, interiorPts) {
   const mat = new THREE.ShaderMaterial({
     vertexShader: VERT, fragmentShader: FRAG, transparent: true, depthWrite: false,
     uniforms: {
-      uTime: { value: 0 }, uDrift: { value: 0 }, uSize: { value: 0.105 }, uShellFade: { value: 0 }, uCutY: { value: 99 }, uHeatT: { value: T.heatSeen }, uBeam: { value: SCENE.beams ? 1 : 0 }, uKeep: { value: SCENE.keepColors ? 1 : 0 }, uFloorH: { value: B.floorH }, uT0: { value: Math.min(...DRONES.flatMap((d) => d.scans.map((s) => s[0]))) }, uScale: { value: 800 },
+      uTime: { value: 0 }, uDrift: { value: 0 }, uSize: { value: 0.105 }, uShellFade: { value: 0 }, uCutY: { value: 99 }, uHeatT: { value: T.heatSeen }, uBeam: { value: SCENE.beams ? 1 : 0 }, uMerge: { value: 0 }, uKeep: { value: SCENE.keepColors ? 1 : 0 }, uFloorH: { value: B.floorH }, uT0: { value: Math.min(...DRONES.flatMap((d) => d.scans.map((s) => s[0]))) }, uScale: { value: 800 },
       uCollapseT: { value: T.collapse }, uRescanT: { value: T.rescan },
       uOffsets: { value: LOCAL_MAP_OFFSETS.map((o) => new THREE.Vector3(...o)) },
       uColors: { value: DRONE_COLORS.map((c) => new THREE.Color(c)) },

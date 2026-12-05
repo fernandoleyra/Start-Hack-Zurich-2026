@@ -619,10 +619,8 @@ function swarm() {
   const cut = (e, a2, b2) => (e.a === a2 && e.b === b2) || (e.a === b2 && e.b === a2);
 
   const CANDIDATES = [
-    { id: 'c1', p: [-6, Y(1), -9], t: 48.6, check: [49.2, 51.6], by: ['D2'], verdict: 'person', label: 'Person · 88%' },
     { id: 'c2', p: [14, Y(2), -9], t: 48.9, check: [49.6, 52.2], by: ['D4', 'D3'], verdict: 'reject', label: 'Hot pipe' },
     { id: 'c3', p: [21, Y(2), 0], t: 49.2, check: [50, 52.6], by: ['D3', 'D4'], verdict: 'person', label: 'Person · 94%', target: true },
-    { id: 'c4', p: [6, 0, 9], t: 49.5, check: [50.4, 53], by: ['D1'], verdict: 'person', label: 'Person · debris · 71%' },
   ];
   const MALL = [0, 0, 0];
   const TOP = Y(2) + 3;
@@ -689,7 +687,7 @@ function swarm() {
           [30.4, [-21.4, 4.8, 3.2], [-24.05, 2.8, 0.1]], [33, [-21.6, 4.7, 3], [-24.05, 2.8, 0.1]],
         ] } },
       { id: 'map', t0: 33, t1: 48, clock: [200, 300], title: 'One shared map', short: 'Map', panel: 'map', xray: 1, rate: 2,
-        caps: [[33, 'Four drones. One map.'], [40, 'No merging. No drift.']],
+        caps: [[33, 'Four drones. One map.'], [40, 'No merging. No drift.'], [T.mapDone, 'One model. Colour = what changed.']],
         cam: { p: [-14, 50, 56], t: [-2, 5, 0], p2: [-8, 46, 52], t2: [-1, 5, 0] } },
       { id: 'detect', t0: 48, t1: 56, clock: [300, 340], title: 'Found', short: 'Found', panel: 'detect', xray: 1, rate: 1.6,
         caps: [[48, 'Two drones confirm each hit.'], [51.2, 'Hot pipe: rejected.'], [52.8, 'Thermal + radar: alive.']],
@@ -723,7 +721,7 @@ function swarm() {
     BRIEFING: [
       { t: 36, text: 'Fire · level 2', src: 'D3 thermal', tone: 'heat' },
       { t: 38, text: 'Collapse · garage + level 1', src: 'D1 + D2', tone: 'heat' },
-      { t: T.personSeen, text: '3 people · L2, L1, garage', src: 'thermal + radar', tone: 'fix' },
+      { t: T.personSeen, text: '1 person alive · level 2', src: 'thermal + radar', tone: 'fix' },
       { t: T.personSeen, text: 'Hot pipe · rejected', src: 'D3 + D4', tone: 'gas' },
       { t: T.rescan, text: 'L2 corridor moving · avoid', src: 'D4 re-scan', tone: 'heat' },
     ],

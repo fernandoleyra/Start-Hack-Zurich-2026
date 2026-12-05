@@ -222,10 +222,11 @@ export function createActors(scene, labelRoot, renderer) {
           u.ring.visible = anchored; u.ring.position.y = -0.5;
           const pulse = 1 + 0.18 * Math.sin(wall * 3 + u.index);
           u.ring.scale.setScalar(anchored ? pulse : 1);
-          u.sweep.visible = !!scan && !anchored;
+          const merged = T.mapDone != null && t > T.mapDone + 1; // after the merge only change gets colour
+          u.sweep.visible = !!scan && !anchored && !merged;
           if (scan) u.sweep.scale.setScalar(scan[2] * (0.25 + 0.06 * Math.sin(wall * 5 + u.index)));
           u.halo.material.color.set(sel && !anchored ? '#ffffff' : u.tint);
-          u.beam.visible = !!SCENE.beams && !!scan && !anchored;
+          u.beam.visible = !!SCENE.beams && !!scan && !anchored && !merged;
           if (u.beam.visible) { const hgt = Math.max(1.5, u.p[1] - (inside ? fix.level * B.floorH : 0)); u.beam.scale.set(hgt * 0.85 + 1.2, hgt, hgt * 0.85 + 1.2); u.beam.material.opacity = 0.13 + 0.05 * Math.sin(wall * 6 + u.index); }
           u.halo.scale.setScalar(sel ? 4.2 : anchored ? 3.4 : 2.6);
           const floorY = inside ? fix.level * B.floorH : 0;

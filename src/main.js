@@ -582,6 +582,7 @@ function frame(now) {
     const u = cloud.mat.uniforms, showMap = !introNow || c.kind === 'idea';
     cloud.points.visible = showMap;
     u.uTime.value = introNow ? Math.min(T.collapse, T.rescan) - 0.5 : t; u.uDrift.value = state.drift;
+    u.uMerge.value = FILM2 && !introNow ? smooth(T.mapDone - 0.5, T.mapDone + 2, t) : 0;
     u.uShellFade.value = introNow ? 0 : state.xray; u.uCutY.value = state.cut >= 2 ? 99 : (state.cut + 1) * SCENE.B.floorH - 0.4;
     u.uScale.value = canvas.clientHeight * renderer.getPixelRatio() / (2 * Math.tan(camera.fov * Math.PI / 360));
   }

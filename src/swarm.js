@@ -7,7 +7,8 @@ import { Line2 } from 'three/examples/jsm/lines/Line2.js';
 import { LineGeometry } from 'three/examples/jsm/lines/LineGeometry.js';
 import { LineMaterial } from 'three/examples/jsm/lines/LineMaterial.js';
 import { SCENE, B, T, DRONES, DRONE_COLORS, ENGINE, posAt } from './scenario.js';
-import { desaturate } from './site.js';
+import { desaturate, interiorRects } from './site.js';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { makeVictim, makeFlames, animateFlames, hazardSign } from './figures.js';
 
 const C = { fix: '#62d6ea', heat: '#ff6a3d', gas: '#f0c63a', safe: '#6fe08a', mayday: '#ff3347', bone: '#e9e6df', ash: '#9da1a3' };
@@ -169,6 +170,27 @@ export function createSwarm(scene, labelRoot, actors) {
   const callouts = (SCENE.DRONE_SPEC || []).map((sp, i) => { const l = label('mark-call', String(i + 1)); l.part = sp.part; l.t = sp.t; return l; });
   const chipLab = label('mark mark-chip', 'Position chip · tracked ±2 cm');
 
+  // ---------- the merged map: every scan becomes one clay model ----------
+  const clayMat = new THREE.MeshStandardMaterial({ color: '#b9a690', roughness: 0.95, transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide });
+  const clayFloor = new THREE.MeshStandardMaterial({ color: '#8f8270', roughness: 1, transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide });
+  const clayEdge = new THREE.LineBasicMaterial({ color: '#d8c8b2', transparent: true, opacity: 0, depthWrite: false });
+  const clay = new THREE.Group(); root.add(clay);
+  {
+    const { walls, floors } = interiorRects();
+    const wg = walls.map((w) => {
+      const len = Math.hypot(w.x1 - w.x0, w.z1 - w.z0), h = w.y1 - w.y0;
+      const g2 = new THREE.BoxGeometry(len, h, 0.22);
+      g2.rotateY(-Math.atan2(w.z1 - w.z0, w.x1 - w.x0)); g2.translate((w.x0 + w.x1) / 2, w.y0 + h / 2, (w.z0 + w.z1) / 2);
+      return g2;
+    });
+    const wm = mergeGeometries(wg); clay.add(new THREE.Mesh(wm, clayMat));
+    clay.add(new THREE.LineSegments(new THREE.EdgesGeometry(wm, 30), clayEdge));
+    for (const f2 of floors) {
+      const m = new THREE.Mesh(new THREE.PlaneGeometry(f2.x1 - f2.x0, f2.z1 - f2.z0), clayFloor);
+      m.rotation.x = -Math.PI / 2; m.position.set((f2.x0 + f2.x1) / 2, f2.y, (f2.z0 + f2.z1) / 2); clay.add(m);
+    }
+  }
+
   // ---------- threats: flames in the fire, hazard signs over collapses ----------
   const threats = SCENE.HAZARDS.map((h) => {
     const [x0, x1, z0, z1] = h.box, y0 = h.level * B.floorH;
@@ -238,6 +260,9 @@ export function createSwarm(scene, labelRoot, actors) {
       chipLab.show = near && t >= SCENE.HERO.chip;
       if (chipLab.show) { chipLab.p.copy(body.userData.parts.chip).applyMatrix4(body.matrixWorld); chipLab.dy = -34; }
       actors.focus = near ? 'D1' : null;
+      // merged clay map
+      const mk = intro ? 0 : Math.min(1, Math.max(0, (t - (T.mapDone - 0.5)) / 2.5));
+      clay.visible = mk > 0.01; clayMat.opacity = 0.42 * mk; clayFloor.opacity = 0.22 * mk; clayEdge.opacity = 0.7 * mk;
       // threats
       for (const h of threats) {
         h.g.visible = t >= h.t && !intro;
