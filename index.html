@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lotse Incident Map</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="./src/style.css">
+</head>
+<body>
+<div id="app">
+  <canvas id="gl" aria-label="3D view of the incident site"></canvas>
+  <div id="labels" aria-hidden="true"></div>
+
+  <header class="top">
+    <div class="brand">
+      <span class="mark" aria-hidden="true"></span>
+      <div>
+        <div class="wordmark">LOTSE</div>
+        <div class="sub">Swarm-first incident map</div>
+      </div>
+    </div>
+    <div class="strip">
+      <div class="kv"><span>Incident</span><b>Fire, chemical storage, 3 levels</b></div>
+      <div class="kv"><span>Shared map</span><b id="stat-cov">0 %</b></div>
+      <div class="kv"><span>Points written</span><b id="stat-pts">0</b></div>
+      <div class="kv"><span>Map merges needed</span><b id="stat-merge">0</b></div>
+    </div>
+    <div class="tools">
+      <div class="seg" role="group" aria-label="Positioning comparison">
+        <button type="button" id="mode-shared" class="is-on" aria-pressed="true">One shared frame</button>
+        <button type="button" id="mode-local" aria-pressed="false">Local maps, today</button>
+      </div>
+      <button type="button" class="btn" id="open-assume">Assumptions and limits</button>
+    </div>
+  </header>
+
+  <aside class="left">
+    <section class="card phase" aria-live="polite">
+      <div class="phase-head">
+        <span class="num" id="ph-num">01</span>
+        <div>
+          <div class="eyebrow" id="ph-count">Step 1 of 9</div>
+          <h1 id="ph-title">Alarm</h1>
+        </div>
+      </div>
+      <p id="ph-body"></p>
+      <div class="posnote"><span class="dot"></span><p id="ph-pos"></p></div>
+    </section>
+    <section class="card brief">
+      <div class="card-h"><h2>Briefing to Engine 1</h2><span class="mono" id="brief-eta"></span></div>
+      <ul id="brief-list"></ul>
+      <p class="empty" id="brief-empty">Nothing known yet. The crew has only the address.</p>
+    </section>
+  </aside>
+
+  <aside class="right">
+    <section class="card units">
+      <div class="card-h"><h2>Units</h2><span class="hint">Select to follow</span></div>
+      <ul id="unit-list"></ul>
+    </section>
+    <section class="card fix">
+      <div class="card-h"><h2 id="fix-title">Position of F3</h2><span class="mono sigma" id="fix-sigma">± 0.03 m</span></div>
+      <div class="fix-mode" id="fix-mode">Outdoor, RTK GNSS</div>
+      <div class="bars" id="fix-bars"></div>
+      <div class="fix-foot" id="fix-foot"></div>
+    </section>
+  </aside>
+
+  <section class="watch-wrap" aria-label="Firefighter watch">
+    <div class="watch" id="watch">
+      <div class="watch-face">
+        <div class="w-top" id="w-top">F3</div>
+        <svg class="w-arrow" id="w-arrow" viewBox="-50 -50 100 100" aria-hidden="true"><path d="M0-40 L26 22 L0 8 L-26 22Z"/></svg>
+        <div class="w-brief" id="w-brief"></div>
+        <div class="w-main" id="w-main"></div>
+        <div class="w-air"><i id="w-airbar"></i></div>
+        <div class="w-sub" id="w-sub"></div>
+      </div>
+    </div>
+    <button type="button" class="mayday" id="mayday"><span>Mayday</span><small id="mayday-sub">Available once crews are inside</small></button>
+  </section>
+
+  <footer class="bottom">
+    <div class="layers" role="group" aria-label="Layers">
+      <button type="button" class="chip is-on" data-layer="map" aria-pressed="true">Shared map</button>
+      <button type="button" class="chip is-on" data-layer="hazards" aria-pressed="true">Hazards</button>
+      <button type="button" class="chip is-on" data-layer="tracks" aria-pressed="true">Tracks</button>
+      <button type="button" class="chip is-on" data-layer="links" aria-pressed="true">UWB links</button>
+      <button type="button" class="chip is-on" data-layer="labels" aria-pressed="true">Labels</button>
+      <button type="button" class="chip is-on" data-layer="autocam" aria-pressed="true">Auto camera</button>
+      <label class="slider" for="sat">Site colour<input type="range" id="sat" min="0" max="100" value="6"></label>
+      <label class="slider" for="xray">See-through<input type="range" id="xray" min="0" max="100" value="0"></label>
+      <div class="seg cut" role="group" aria-label="Levels shown">
+        <button type="button" data-cut="2" class="is-on" aria-pressed="true">All levels</button>
+        <button type="button" data-cut="1" aria-pressed="false">Up to L1</button>
+        <button type="button" data-cut="0" aria-pressed="false">L0 only</button>
+      </div>
+      <button type="button" class="chip" id="load-btn">Load site model</button>
+      <input type="file" id="file" accept=".glb,.gltf,.obj,.ply" hidden>
+    </div>
+    <div class="transport">
+      <button type="button" class="play" id="play" aria-label="Play or pause"><svg viewBox="0 0 24 24" id="play-ico"><path d="M7 4l14 8-14 8z"/></svg></button>
+      <div class="clock"><span>Mission time</span><b class="mono" id="clock">T+00:00</b></div>
+      <div class="track" id="track">
+        <div class="segs" id="segs"></div>
+        <div class="fill" id="fill"></div>
+        <div class="head" id="head"></div>
+        <input type="range" id="scrub" min="0" max="152" step="0.05" value="0" aria-label="Timeline">
+      </div>
+      <div class="seg speed" role="group" aria-label="Playback speed">
+        <button type="button" data-speed="0.5">0.5×</button>
+        <button type="button" data-speed="1" class="is-on">1×</button>
+        <button type="button" data-speed="2">2×</button>
+      </div>
+    </div>
+  </footer>
+
+  <div class="banner" id="banner" hidden></div>
+  <div class="toast" id="toast" hidden></div>
+
+  <div class="modal" id="assume" hidden>
+    <div class="modal-box" role="dialog" aria-modal="true" aria-labelledby="assume-h">
+      <div class="card-h"><h2 id="assume-h">What is real, what is simulated, what we assume</h2><button type="button" class="btn" id="close-assume">Close</button></div>
+      <div class="cols">
+        <div>
+          <h3><i class="pill p-fix"></i>Runs in this demo</h3>
+          <ul>
+            <li>One shared map that every drone writes into, stamped with time and author.</li>
+            <li>Safest-way-out routing over the building graph, weighted by the hazards the map knows.</li>
+            <li>Change detection flow: a re-scan blocks a route and every route updates.</li>
+            <li>Full mission replay on one timeline.</li>
+          </ul>
+        </div>
+        <div>
+          <h3><i class="pill p-gas"></i>Simulated inputs</h3>
+          <ul>
+            <li>Drone flights, crew movement and the fire scenario are scripted.</li>
+            <li>Sensor readings: thermal, gas, air pressure.</li>
+            <li>Positioning sources and error values follow a simple model, not live hardware.</li>
+            <li>The building interior is schematic.</li>
+          </ul>
+        </div>
+        <div>
+          <h3><i class="pill p-bone"></i>Assumed positioning</h3>
+          <ul>
+            <li>Outdoors: RTK GNSS, 2 to 5 cm, 10 Hz, for drones and engine.</li>
+            <li>Drones indoors: 0.1 to 0.45 m from vision, inertial and UWB to the door anchor.</li>
+            <li>Firefighters indoors: 0.3 m with two anchors in view, 0.6 m with one.</li>
+            <li>Level from barometer, referenced to the door anchor.</li>
+          </ul>
+        </div>
+        <div>
+          <h3><i class="pill p-heat"></i>Known limits</h3>
+          <ul>
+            <li>Concrete and steel block UWB. Without an anchor in view the error grows; the ring around each firefighter shows it.</li>
+            <li>Mitigation: one anchor per stair landing and door, plus the patrol drone as a moving anchor.</li>
+            <li>Smoke blinds cameras. Indoor drones need radar or thermal odometry.</li>
+            <li>Drones can fail in heat. The map keeps the last observation and its age.</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>
