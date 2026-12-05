@@ -696,7 +696,7 @@ function swarm() {
       { id: 'brief', t0: 56, t1: 64, clock: [340, 400], title: 'Map before arrival', short: 'Briefing', panel: 'brief', tablet: true, xray: 1, rate: 1.9,
         caps: [[56, 'Live in the truck.'], [60, 'Route in. Way out.']],
         cam: { p: [0, 54, 58], t: [0, 5, 1], p2: [0, 52, 56], t2: [0, 5, 1] } },
-      { id: 'change', t0: 64, t1: 76, clock: [400, 470], title: 'The building moves', short: 'Change', panel: 'brief', xray: 1, rate: 1.6,
+      { id: 'change', t0: 64, t1: 76, clock: [400, 470], title: 'The building moves', short: 'Change', panel: 'brief', xray: 1, rate: 2.3,
         caps: [[64, 'Re-scan of a known corridor.'], [T.rescan, 'Ceiling shifted. Corridor closed. New route.']],
         cam: { p: [16, 38, 36], t: [8, 8, -2], p2: [8, 46, 46], t2: [3, 7, 0] } },
       { id: 'rescue', t0: 76, t1: 86, clock: [470, 560], title: 'Rescue', short: 'Rescue', panel: 'mayday', select: 'F1', xray: 1, rate: 1.5,
