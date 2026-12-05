@@ -66,13 +66,10 @@ export function createSwarm(scene, labelRoot, actors) {
       const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), blockMat); m.position.set(cx, h / 2, cz); city.add(m);
     }
   }
-  // drone hub: a roof with a landing pad
+  // drone pad on the fire station roof: the swarm leaves with the brigade
   {
     const [hx, hh, hz] = SCENE.HUB;
-    const blk = new THREE.Mesh(new THREE.BoxGeometry(24, hh, 20), blockMat); blk.position.set(hx, hh / 2, hz); city.add(blk);
     const pad = new THREE.Mesh(new THREE.RingGeometry(5, 5.8, 48), basic(C.fix)); pad.rotation.x = -Math.PI / 2; pad.position.set(hx, hh + 0.06, hz); city.add(pad);
-    const box = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(24, hh, 20)), new THREE.LineBasicMaterial({ color: C.fix, transparent: true, opacity: 0.7 }));
-    box.position.copy(blk.position); city.add(box);
   }
   // fire station
   {
@@ -87,6 +84,15 @@ export function createSwarm(scene, labelRoot, actors) {
   const truckMat = new LineMaterial({ color: C.heat, linewidth: 4, transparent: true, opacity: 0.9, depthWrite: false }); lineMats.push(truckMat);
   const truckGeo = new LineGeometry(); truckGeo.setPositions(truckPts);
   const truckLine = new Line2(truckGeo, truckMat); truckLine.frustumCulled = false; fx.add(truckLine);
+  // each drone's flight from the station to the mall: a line in its colour, drawn as it flies
+  const flights = DRONES.map((d, i) => {
+    const t0 = d.keys[0][0], t1 = SCENE.T.onSite, pts = [];
+    for (let t = t0; t <= t1 + 0.01; t += 0.1) { const p = posAt(d.keys, t, [0, 0, 0]); pts.push(p[0], p[1], p[2]); }
+    const m = new LineMaterial({ color: DRONE_COLORS[i], linewidth: 3, transparent: true, opacity: 0.9, depthWrite: false }); lineMats.push(m);
+    const g2 = new LineGeometry(); g2.setPositions(pts);
+    const l = new Line2(g2, m); l.frustumCulled = false; fx.add(l);
+    return { l, t0, n: pts.length / 3 };
+  });
   // emergency call: a ring pulsing round the mall
   const callRing = new THREE.Mesh(new THREE.RingGeometry(1, 1.06, 96), basic(C.heat, 0.8)); callRing.rotation.x = -Math.PI / 2; callRing.position.y = 0.5; fx.add(callRing);
 
@@ -189,6 +195,7 @@ export function createSwarm(scene, labelRoot, actors) {
       if (call) { const k = ((t - 6) * 0.9) % 1; callRing.scale.setScalar(14 + k * 26); callRing.material.opacity = 0.8 * (1 - k); }
       const tk = Math.max(0, Math.min(truckPts.length / 3 - 1, Math.floor((t - truckKeys[0][0]) / 0.25)));
       truckLine.visible = t >= truckKeys[0][0] && t < 76; truckLine.geometry.instanceCount = tk;
+      for (const f of flights) { f.l.visible = t > f.t0 && t < 19.5; f.l.geometry.instanceCount = Math.max(0, Math.min(f.n - 1, Math.floor((t - f.t0) / 0.1))); }
       // external station and its live links
       const live = t >= T.mapStart;
       station.visible = live; stationLab.show = live && !intro;

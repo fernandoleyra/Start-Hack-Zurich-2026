@@ -566,15 +566,15 @@ function swarm() {
   const Y = (l) => l * B.floorH;
   const TOTAL = 92;
   const T = {
-    launch: 12.5, onSite: 17.5, door: 21.5, mapStart: 33, mapDone: 46.5, heatSeen: 34, personSeen: 52, gasSeen: 1e9,
+    launch: 9.6, onSite: 17, door: 21.5, mapStart: 33, mapDone: 46.5, heatSeen: 34, personSeen: 52, gasSeen: 1e9,
     stairClear: 1e9, doorAnchor: 18, route: 56, anchors: 74, rescan: 69, engineArrives: 72,
     collapse: 81.5, reach: 82.5, out: 85.6, mayday: 1e9, f3Out: 1e9, rescanClock: 440, collapseClock: 515,
   };
   const FLY = 2.6;
-  const HUB = [-280, 14, -40], STATION_FIRE = [-130, 0, 140], EXT = [-36, 0, 10];
+  const STATION_FIRE = [-130, 0, 140], HUB = [-130, 8, 140], EXT = [-36, 0, 10]; // drones live on the station roof
   const hp = (i) => [HUB[0] + (i - 1.5) * 3, HUB[1] + 0.8, HUB[2] + ((i % 2) - 0.5) * 3];
   // on the pad, then straight up, then over the city
-  const hub = (i) => [[9, ...hp(i)], [T.launch, ...hp(i)], [14.3, hp(i)[0], HUB[1] + 14, hp(i)[2]]];
+  const hub = (i) => [[6, ...hp(i)], [T.launch, ...hp(i)], [11, hp(i)[0], HUB[1] + 14, hp(i)[2]]];
   const lv = (l, pts) => at(Y(l) + FLY, pts);
   const DRONES = [
     { id: 'D1', role: 'Drone A · garage', anchorAt: T.anchors, anchorName: 'Garage, west stairs',
@@ -629,13 +629,13 @@ function swarm() {
   const MARKS = [
     ...[[-20, Y(2), -8], [12, Y(1), -8], [-6, 0, 8], [20, Y(2), 6]].map(([x, y, z]) => ({ t0: 0, t1: T.mapStart + 2, p: [x, y + 1, z], text: '?', cls: 'mark-q' })),
     { t0: 6, t1: 10.2, p: [14, 3, 17], text: '112', cls: 'mark-phone', html: '<i class="ph-notch"></i><small>Emergency call</small><b>112</b><em>calling…</em><span class="ph-btn"></span>' },
-    { t0: 9.6, t1: 13, p: [STATION_FIRE[0], 9, STATION_FIRE[2] + 6], text: 'Fire brigade · rolling out', cls: 'mark-alert' },
-    { t0: 12.6, t1: 16, p: [HUB[0], HUB[1] + 6, HUB[2]], text: 'Drone swarm · launch', cls: 'mark-fix' },
-    { t0: 16, t1: 19, p: [MALL[0], 4, MALL[2] - 18], text: 'Drones on site', cls: 'mark-fix' },
-    { t0: 16, t1: 19, follow: 'E1', dy: 14, text: 'Brigade · still driving', cls: 'mark-alert' },
-    { t0: 9, t1: 19, p: [HUB[0], 0, HUB[2] - 20], text: 'Drone hub', cls: 'mark-place' },
-    { t0: 9, t1: 19, p: [STATION_FIRE[0], 0, STATION_FIRE[2] - 16], text: 'Fire station', cls: 'mark-place' },
-    { t0: 15, t1: 19, p: [MALL[0], 0, MALL[2] + 24], text: 'Mall', cls: 'mark-place' },
+    { t0: 9.6, t1: 12.6, p: [STATION_FIRE[0] + 4, 2, STATION_FIRE[2] + 16], text: 'Fire brigade', cls: 'mark-alert' },
+    { t0: 10, t1: 12.6, p: [HUB[0], HUB[1] + 18, HUB[2]], text: 'Drone swarm', cls: 'mark-fix' },
+    { t0: 12.6, t1: 19, follow: 'D1', dy: 8, text: 'Swarm · straight line', cls: 'mark-fix' },
+    { t0: 12.6, t1: 19, follow: 'E1', dy: 10, text: 'Truck · through traffic', cls: 'mark-alert' },
+    { t0: T.onSite, t1: 19, p: [MALL[0], 4, MALL[2] - 20], text: 'Drones on site', cls: 'mark-fix' },
+    { t0: 9.2, t1: 19, p: [STATION_FIRE[0], 0, STATION_FIRE[2] - 18], text: 'Fire station', cls: 'mark-place' },
+    { t0: 12.6, t1: 19, p: [MALL[0], 0, MALL[2] + 22], text: 'Mall', cls: 'mark-place' },
     { t0: 19.5, t1: 26, p: [-28, 0.2, 4.5], text: 'Concrete · no GPS', cls: 'mark-info' },
     { t0: T.door, t1: 26, follow: 'D1', dy: 1.6, text: 'Position kept ✓', cls: 'mark-fix' },
     { t0: 36, t1: 48, p: [-27, Y(0) + 1.2, -12.6], text: 'Garage · A', cls: 'mark-place' },
@@ -666,19 +666,18 @@ function swarm() {
       { id: 'F2', role: 'Rescue team', keys: f2, air0: 300, airRate: 2.4 },
       { id: 'F3', role: 'Rescue team', keys: f3, air0: 300, airRate: 2.6 },
     ],
-    ENGINE: { id: 'E1', role: 'Truck 2', keys: [[6, STATION_FIRE[0], 0, 152], [9.6, STATION_FIRE[0], 0, 152], [11.2, STATION_FIRE[0] + 3, 0, 160], [34, -40, 0, 160], [T.engineArrives, -40, 0, 4]] },
+    ENGINE: { id: 'E1', role: 'Truck 2', keys: [[6, STATION_FIRE[0], 0, 150], [T.launch, STATION_FIRE[0], 0, 150], [11.2, STATION_FIRE[0] + 3, 0, 160], [34, -40, 0, 160], [T.engineArrives, -40, 0, 4]] },
     ENGINE_ARRIVAL_CLOCK: 447,
     PHASES: [
       { id: 'incident', t0: 0, t1: 6, clock: [0, 15], title: 'Mall collapse. Fire.', short: 'Incident', xray: 0.3,
         caps: [[0, 'Fire on the top floor. Nobody knows what is inside.']],
         cam: { p: [10, 44, 64], t: [0, 5, 0], p2: [8, 40, 58], t2: [0, 5, 0] } },
       { id: 'alarm', t0: 6, t1: 19, clock: [15, 150], title: 'The call', short: 'Call', xray: 0.45,
-        caps: [[6, '112: the mall is on fire.'], [9.8, 'The brigade rolls out.'], [12.8, 'The swarm launches.'], [16, 'Drones arrive first.']],
+        caps: [[6, '112: the mall is on fire.'], [9.6, 'Truck and drones leave together.'], [12.8, 'Drones fly straight. Trucks drive.'], [T.onSite, 'Drones arrive first.']],
         cam: { seq: [
           [6, [22, 74, 60], [0, 4, 2]], [9, [18, 66, 54], [0, 4, 2]],
-          [10.2, [-150, 70, 196], [-128, 0, 158]], [12.2, [-140, 62, 196], [-120, 0, 160]],
-          [13.2, [-252, 36, 6], [-280, 18, -40]], [15.2, [-250, 44, 4], [-276, 24, -38]],
-          [16.4, [-70, 330, 175], [-70, 0, 66]], [19, [-60, 300, 160], [-60, 0, 62]],
+          [9.6, [-92, 34, 198], [-128, 8, 150]], [12.2, [-96, 46, 200], [-126, 12, 146]],
+          [13.6, [-92, 350, 51], [-92, 0, 50]], [19, [-88, 370, 51], [-88, 0, 50]],
         ] } },
       { id: 'entry', t0: 19, t1: 26, clock: [150, 190], title: 'Through the door', short: 'Entry', panel: 'track', xray: 0.7,
         caps: [[19, 'In through doors and windows.'], [21.6, 'GPS lost. Position kept.']],
