@@ -463,3 +463,18 @@ h1, .display { font: 700 max(38px, calc(9 * var(--u)))/0.9 var(--display); text-
 .rings { max-height: calc(32 * var(--u)); }
 .is-idea h1.name { white-space: nowrap; }
 @media (max-aspect-ratio: 1/1) { .is-idea h1.name { font-size: 30vw; } }
+/* the emergency call: a phone in front of the mall */
+.mark-phone { width: max(110px, calc(9 * var(--u))); aspect-ratio: 9 / 18; padding: 0; border-radius: max(16px, calc(1.4 * var(--u))); background: #0b0c0e; border: 3px solid #3a3e43;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; box-shadow: 0 0 0 1px rgba(255,255,255,.08), 0 20px 50px rgba(0,0,0,.6); }
+.mark-phone .ph-notch { position: absolute; top: 8px; width: 34%; height: 6px; border-radius: 3px; background: #23262a; }
+.mark-phone small { font: 500 max(9px, calc(0.7 * var(--u)))/1 var(--mono); color: var(--ash); text-transform: uppercase; letter-spacing: 0.08em; }
+.mark-phone b { font: 700 max(36px, calc(3.4 * var(--u)))/1 var(--display); color: #fff; letter-spacing: 0.02em; }
+.mark-phone em { font: 400 max(10px, calc(0.8 * var(--u)))/1 var(--mono); font-style: normal; color: var(--heat); animation: blink 0.6s infinite alternate; }
+.mark-phone .ph-btn { margin-top: 18%; width: 30%; aspect-ratio: 1; border-radius: 50%; background: var(--safe); box-shadow: 0 0 0 0 rgba(111,224,138,.7); animation: ring 1s infinite; }
+@keyframes ring { to { box-shadow: 0 0 0 16px rgba(111,224,138,0); } }
+/* name under the photo */
+.photo:has(img) { overflow: visible; }
+.photo-name { position: absolute; left: 0; right: 0; top: 100%; margin-top: max(8px, calc(0.8 * var(--u))); text-align: center;
+  font: 500 max(13px, calc(1.15 * var(--u)))/1.2 var(--mono); letter-spacing: 0.04em; color: var(--bone); }
+.is-close .photo-name { text-align: left; }
+.is-story .timer { margin-top: max(30px, calc(3 * var(--u))); }

@@ -97,31 +97,46 @@ export function animateTruck(t, wall) {
   t.userData.lights.forEach((l, i) => { l.material.opacity = ((wall * 6 + i * 0.5) % 1) < 0.5 ? 1 : 0.1; });
 }
 
-// ---------- firefighter: 1.8 m, gear, reflective stripes, helmet, air tank ----------
+// ---------- firefighter: sand turnout gear, yellow/silver stripes, white helmet, air tank ----------
 export function makeFirefighter() {
   const g = new THREE.Group();
-  const gear = mat('#c4ad7e'), refl = flat('#d9f24a'), helmet = mat('#f2f0e6', { roughness: 0.35 }), dark = mat('#3a3e43');
-  const legL = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.8, 0.24), gear); legL.position.set(-0.12, 0.4, 0); g.add(legL);
-  const legR = legL.clone(); legR.position.x = 0.12; g.add(legR);
-  const torso = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.66, 0.34), gear); torso.position.y = 1.15; g.add(torso);
-  for (const y of [0.92, 1.3]) { const s = new THREE.Mesh(new THREE.BoxGeometry(0.58, 0.06, 0.36), refl); s.position.y = y; g.add(s); }
-  for (const x of [-0.36, 0.36]) { const a = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.62, 0.18), gear); a.position.set(x, 1.12, 0); g.add(a); }
-  const tank = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 0.5, 12), dark); tank.position.set(0, 1.18, -0.26); g.add(tank);
-  const head = new THREE.Mesh(new THREE.SphereGeometry(0.14, 14, 10), mat('#b08b6e')); head.position.y = 1.6; g.add(head);
-  const hat = new THREE.Mesh(new THREE.SphereGeometry(0.19, 16, 10, 0, Math.PI * 2, 0, Math.PI / 2), helmet); hat.position.y = 1.63; g.add(hat);
-  const brim = new THREE.Mesh(new THREE.CylinderGeometry(0.23, 0.23, 0.03, 18), helmet); brim.position.y = 1.62; g.add(brim);
+  const gear = mat('#c4ad7e', { roughness: 0.85 }), stripeY = flat('#d9f24a'), stripeS = mat('#cfd3d6', { metalness: 0.6, roughness: 0.3 });
+  const boot = mat('#141518'), glove = mat('#1c1d20'), helmet = mat('#f4f2e8', { roughness: 0.3 }), steel = mat('#b9bec2', { metalness: 0.7, roughness: 0.3 }), skin = mat('#b8896b');
+  const cap = (r, h, m) => new THREE.Mesh(new THREE.CapsuleGeometry(r, h, 4, 12), m);
+  for (const x of [-0.11, 0.11]) {
+    const leg = cap(0.095, 0.55, gear); leg.position.set(x, 0.5, 0); g.add(leg);
+    const band = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.1, 0.05, 12), stripeY); band.position.set(x, 0.32, 0); g.add(band);
+    const b = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.14, 0.26), boot); b.position.set(x, 0.07, 0.03); g.add(b);
+  }
+  const torso = cap(0.21, 0.42, gear); torso.scale.set(1.25, 1, 0.85); torso.position.y = 1.13; g.add(torso);
+  for (const [y, m] of [[0.9, stripeY], [0.94, stripeS], [0.98, stripeY]]) { const s2 = new THREE.Mesh(new THREE.CylinderGeometry(0.265, 0.265, 0.035, 18), m); s2.scale.z = 0.72; s2.position.y = y; g.add(s2); }
+  for (const x of [-0.07, 0.07]) { const v = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.42, 0.02), stripeY); v.position.set(x, 1.15, 0.19); g.add(v); }
+  for (const sx of [-1, 1]) {
+    const arm = cap(0.075, 0.46, gear); arm.position.set(sx * 0.33, 1.1, 0.02); arm.rotation.z = sx * 0.12; g.add(arm);
+    const cuff = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 0.04, 10), stripeY); cuff.position.set(sx * 0.36, 0.9, 0.02); g.add(cuff);
+    const hand = new THREE.Mesh(new THREE.SphereGeometry(0.065, 10, 8), glove); hand.position.set(sx * 0.37, 0.8, 0.03); g.add(hand);
+  }
+  const tank = cap(0.09, 0.36, steel); tank.position.set(0, 1.15, -0.25); g.add(tank);
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.12, 16, 12), skin); head.position.y = 1.6; g.add(head);
+  const mask = new THREE.Mesh(new THREE.SphereGeometry(0.1, 12, 10, 0, Math.PI * 2, Math.PI * 0.45, Math.PI * 0.4), mat('#25282c')); mask.position.set(0, 1.58, 0.05); g.add(mask);
+  const hat = new THREE.Mesh(new THREE.SphereGeometry(0.16, 18, 12, 0, Math.PI * 2, 0, Math.PI / 2), helmet); hat.scale.set(1, 1.1, 1.15); hat.position.y = 1.64; g.add(hat);
+  const visor = new THREE.Mesh(new THREE.SphereGeometry(0.165, 18, 10, -Math.PI * 0.35, Math.PI * 0.7, Math.PI * 0.42, Math.PI * 0.16), mat('#c98a2a', { metalness: 0.5, roughness: 0.2 })); visor.position.y = 1.6; g.add(visor);
   g.userData = { gear };
   return g;
 }
 
-// ---------- person in need: lying on the floor ----------
-export function makeVictim(color = '#ffffff') {
+// ---------- person in need: lying on the floor, everyday clothes ----------
+export function makeVictim() {
   const g = new THREE.Group();
-  const m = flat(color);
-  const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.2, 0.9, 4, 10), m); body.rotation.z = Math.PI / 2; body.position.set(0, 0.22, 0); g.add(body);
-  const head = new THREE.Mesh(new THREE.SphereGeometry(0.17, 14, 10), m); head.position.set(0.78, 0.22, 0); g.add(head);
-  const armA = new THREE.Mesh(new THREE.CapsuleGeometry(0.07, 0.5, 3, 8), m); armA.rotation.set(Math.PI / 2, 0, 0.6); armA.position.set(0.3, 0.12, 0.32); g.add(armA);
-  const armB = armA.clone(); armB.rotation.set(Math.PI / 2, 0, -0.4); armB.position.set(0.2, 0.12, -0.3); g.add(armB);
+  const jacket = mat('#a8323a'), jeans = mat('#3c5378'), skin = mat('#c99a7a'), hair = mat('#2a211c'), shoe = mat('#e9e6df');
+  const cap = (r, h, m) => new THREE.Mesh(new THREE.CapsuleGeometry(r, h, 4, 12), m);
+  const lay = (o, x, y, z, rz = Math.PI / 2) => { o.rotation.z = rz; o.position.set(x, y, z); g.add(o); return o; };
+  lay(cap(0.19, 0.42, jacket), 0.2, 0.2, 0);                                   // torso
+  for (const z of [-0.1, 0.1]) { lay(cap(0.085, 0.62, jeans), -0.42, 0.1, z); const s = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.1, 0.1), shoe); s.position.set(-0.82, 0.1, z); g.add(s); }
+  const armA = lay(cap(0.07, 0.42, jacket), 0.3, 0.1, 0.3); armA.rotation.y = 0.5;
+  const armB = lay(cap(0.07, 0.42, jacket), 0.55, 0.12, -0.28); armB.rotation.y = -0.9;
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.13, 16, 12), skin); head.position.set(0.65, 0.17, 0.02); g.add(head);
+  const h2 = new THREE.Mesh(new THREE.SphereGeometry(0.135, 16, 12, 0, Math.PI * 2, 0, Math.PI * 0.55), hair); h2.rotation.z = -Math.PI / 2; h2.position.set(0.67, 0.17, 0.02); g.add(h2);
   return g;
 }
 
@@ -151,6 +166,7 @@ export function hazardSign(size = 3) {
     x.fillStyle = '#ffffff'; x.font = 'bold 74px sans-serif'; x.textAlign = 'center'; x.fillText('!', 64, 104);
     SIGN = new THREE.CanvasTexture(c); SIGN.colorSpace = THREE.SRGBColorSpace;
   }
-  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: SIGN, transparent: true, depthTest: false }));
-  s.scale.setScalar(size); s.renderOrder = 9; return s;
+  // constant size on screen, so it reads from far away and does not fill the view up close
+  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: SIGN, transparent: true, depthTest: false, sizeAttenuation: false }));
+  s.scale.setScalar(size ? 0.04 : 0); s.renderOrder = 9; return s;
 }

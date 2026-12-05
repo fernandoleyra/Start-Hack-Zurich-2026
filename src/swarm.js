@@ -167,13 +167,16 @@ export function createSwarm(scene, labelRoot, actors) {
   const threats = SCENE.HAZARDS.map((h) => {
     const [x0, x1, z0, z1] = h.box, y0 = h.level * B.floorH;
     const g = new THREE.Group(); g.position.set((x0 + x1) / 2, y0, (z0 + z1) / 2); root.add(g);
-    if (h.kind === 'heat') { const f = makeFlames(x1 - x0 - 1, z1 - z0 - 1, 22); g.add(f); g.userData.flames = f; }
+    if (h.kind === 'heat') {
+      const f = makeFlames(x1 - x0 - 1, z1 - z0 - 1, 22); g.add(f); g.userData.flames = f;
+      if (h.level === B.floors - 1) { const roof = makeFlames(x1 - x0 - 3, z1 - z0 - 1, 16, 9); roof.position.y = B.floorH + 0.1; roof.scale.set(1, 1.6, 1); g.add(roof); g.userData.roof = roof; }
+    }
     const sign = hazardSign(h.kind === 'heat' ? 0 : 2.6); sign.position.y = 4.3; if (h.kind !== 'heat') g.add(sign);
     return { ...h, g, sign };
   });
 
   // ---------- captions pinned in the scene ----------
-  const marks = (SCENE.MARKS || []).map((m) => ({ ...m, lab: label(`mark ${m.cls}`, m.text) }));
+  const marks = (SCENE.MARKS || []).map((m) => { const lab = label(`mark ${m.cls}`, m.text); if (m.html) lab.el.innerHTML = m.html; return { ...m, lab }; });
 
   const tmp = new THREE.Vector3(), dpos = [0, 0, 0], v = new THREE.Vector3();
   return {
@@ -232,6 +235,7 @@ export function createSwarm(scene, labelRoot, actors) {
       for (const h of threats) {
         h.g.visible = t >= h.t && !intro;
         if (h.g.userData.flames) animateFlames(h.g.userData.flames, wall);
+        if (h.g.userData.roof) animateFlames(h.g.userData.roof, wall + 1.3);
         h.sign.material.opacity = 0.75 + 0.25 * Math.sin(wall * 5);
       }
       // captions

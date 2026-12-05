@@ -18,7 +18,7 @@ export const TEAM = {
   ],
 };
 
-const STORY_PHOTO = { src: './story/father.jpg', alt: 'public/story/father.jpg' };
+const STORY_PHOTO = { src: './story/father.jpg', alt: 'public/story/father.jpg', name: 'Önder Sarituc, 52' };
 
 // Few words. The team tells the story; the screen only holds the facts.
 export const INTRO = [
@@ -56,7 +56,7 @@ export const INTRO = [
 ];
 
 export const OUTRO = [
-  { id: 'close', kind: 'close', nav: 'Close', title: 'So every rescuer comes home.', note: `${BRAND.name} · ${TEAM.name}`, photo: STORY_PHOTO },
+  { id: 'close', kind: 'close', nav: 'Close', title: 'So every hero comes back home.', note: `${BRAND.name} · ${TEAM.name}`, photo: STORY_PHOTO },
 ];
 
 // Shown in the Assumptions dialog.

@@ -25,7 +25,7 @@ npm run build
 
 1. **Intro**: story (photo only, Space starts a 20 s timer), problem, team, edge, market (TAM/SAM/SOM), u-save.
 2. **Demo** (the mission on a timeline). Every step has its own point of view: a drone, the engine, a firefighter's shoulder, a plan view. Drag to look around; the next step takes the camera back.
-3. **Close**: "So every rescuer comes home."
+3. **Close**: "So every hero comes back home." (photo in colour, name underneath)
 
 The demo is the swarm film (default): ten chapters after the storyboard video, in a three-level
 mall (garage, level 1, level 2). Incident, alarm (city view: hub, mall, fire station), entry
@@ -35,7 +35,7 @@ briefing on the tablet with route in and way out, re-scan that flags a moving co
 reroutes, rescue, summary.
 
 Earlier versions are hidden from the interface but still open by URL hash:
-`#concept`, `#hall`, `#mall`, `#rescue`.
+`#old-concept`, `#old-hall`, `#old-mall`, `#old-rescue`.
 
 The slides use one screen-relative unit (`--u` in `src/style.css`), so they fill laptops,
 phones in either orientation and projectors (4:3, 16:9, 4K) without separate layouts.

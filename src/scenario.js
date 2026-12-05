@@ -628,7 +628,7 @@ function swarm() {
   const TOP = Y(2) + 3;
   const MARKS = [
     ...[[-20, Y(2), -8], [12, Y(1), -8], [-6, 0, 8], [20, Y(2), 6]].map(([x, y, z]) => ({ t0: 0, t1: T.mapStart + 2, p: [x, y + 1, z], text: '?', cls: 'mark-q' })),
-    { t0: 6, t1: 10, p: [0, TOP + 5, -2], text: '☎ 112 · Emergency call', cls: 'mark-alert mark-big' },
+    { t0: 6, t1: 10.2, p: [14, 3, 17], text: '112', cls: 'mark-phone', html: '<i class="ph-notch"></i><small>Emergency call</small><b>112</b><em>calling…</em><span class="ph-btn"></span>' },
     { t0: 9.6, t1: 13, p: [STATION_FIRE[0], 9, STATION_FIRE[2] + 6], text: 'Fire brigade · rolling out', cls: 'mark-alert' },
     { t0: 12.6, t1: 16, p: [HUB[0], HUB[1] + 6, HUB[2]], text: 'Drone swarm · launch', cls: 'mark-fix' },
     { t0: 16, t1: 19, p: [MALL[0], 4, MALL[2] - 18], text: 'Drones on site', cls: 'mark-fix' },
@@ -670,7 +670,7 @@ function swarm() {
     ENGINE_ARRIVAL_CLOCK: 447,
     PHASES: [
       { id: 'incident', t0: 0, t1: 6, clock: [0, 15], title: 'Mall collapse. Fire.', short: 'Incident', xray: 0.3,
-        caps: [[0, 'Three levels. Nobody knows what is inside.']],
+        caps: [[0, 'Fire on the top floor. Nobody knows what is inside.']],
         cam: { p: [10, 44, 64], t: [0, 5, 0], p2: [8, 40, 58], t2: [0, 5, 0] } },
       { id: 'alarm', t0: 6, t1: 19, clock: [15, 150], title: 'The call', short: 'Call', xray: 0.45,
         caps: [[6, '112: the mall is on fire.'], [9.8, 'The brigade rolls out.'], [12.8, 'The swarm launches.'], [16, 'Drones arrive first.']],
@@ -693,8 +693,8 @@ function swarm() {
         caps: [[33, 'Four drones. One map.'], [40, 'No merging. No drift.']],
         cam: { p: [-14, 50, 56], t: [-2, 5, 0], p2: [-8, 46, 52], t2: [-1, 5, 0] } },
       { id: 'detect', t0: 48, t1: 56, clock: [300, 340], title: 'Found', short: 'Found', panel: 'detect', xray: 1, rate: 1.6,
-        caps: [[48, 'Two drones confirm each hit.'], [52.4, 'Hot pipe: rejected. People: marked.']],
-        cam: { p: [14, 46, 50], t: [6, 5, 0], p2: [12, 43, 46], t2: [6, 5, 0] } },
+        caps: [[48, 'Two drones confirm each hit.'], [51.2, 'Hot pipe: rejected.'], [52.8, 'Thermal + radar: alive.']],
+        cam: { seq: [[48, [14, 46, 50], [6, 5, 0]], [50.6, [16, 30, 32], [14, 7, 0]], [53.2, [25, 14.5, 8.5], [21, 9.3, 0]], [56, [24.4, 13.8, 7.6], [21, 9.3, 0]]] } },
       { id: 'brief', t0: 56, t1: 64, clock: [340, 400], title: 'Map before arrival', short: 'Briefing', panel: 'brief', tablet: true, xray: 1, rate: 1.3,
         caps: [[56, 'Live in the truck.'], [60, 'Route in. Way out.']],
         cam: { p: [0, 54, 58], t: [0, 5, 1], p2: [0, 52, 56], t2: [0, 5, 1] } },
@@ -703,18 +703,18 @@ function swarm() {
         cam: { p: [16, 38, 36], t: [8, 8, -2], p2: [8, 46, 46], t2: [3, 7, 0] } },
       { id: 'rescue', t0: 76, t1: 86, clock: [470, 560], title: 'Rescue', short: 'Rescue', panel: 'mayday', select: 'F1', xray: 1,
         caps: [[76, 'Follow the line.'], [T.collapse, 'It falls. Nobody inside.'], [T.reach + 0.8, 'Out.']],
-        cam: { p: [-6, 50, 54], t: [0, 5, 0], p2: [2, 48, 52], t2: [2, 5, 0] } },
+        cam: { seq: [[76, [-6, 50, 54], [0, 5, 0]], [78.4, [-26, 15, 13], [-12, 9.6, 5]], [79.8, [-16, 15, 14], [-2, 9.6, 5]], [81.2, [12, 15, 17], [16, 9.5, 3]], [83, [27, 15, 12], [21, 9.5, 0.5]], [86, [8, 46, 52], [4, 5, 0]]] } },
       { id: 'summary', t0: 86, t1: TOTAL, clock: [560, 560], title: 'u-save', short: 'u-save', panel: 'end', xray: 1,
         caps: [[86, '']],
         cam: { p: [0, 58, 64], t: [0, 5, 0], p2: [0, 55, 61], t2: [0, 5, 0] } },
     ],
     HAZARDS: [
-      { id: 'fire', kind: 'heat', level: 1, box: [-16, -3, -3.4, 3.4], t: 0, label: 'Fire' },
+      { id: 'fire', kind: 'heat', level: 2, box: [-16, -3, -3.4, 3.4], t: 0, label: 'Fire · top floor' },
       { id: 'rubble0', kind: 'collapse', level: 0, box: [1, 7, -6.5, 6.5], t: 4, label: 'Collapse · garage' },
       { id: 'rubble1', kind: 'collapse', level: 1, box: [1, 7, -6.5, 6.5], t: 4, label: 'Collapse' },
       { id: 'collapse', kind: 'collapse', level: 2, box: [9, 15, -6.4, -3.6], t: T.rescan, label: 'Danger · moving', t2: T.collapse, label2: 'Collapsed' },
     ],
-    FIRE_POS: [-9.5, Y(1) + 2, 0], COLLAPSE_BOX: [9, 15, -6.5, -3.5, Y(2), Y(2) + 4],
+    FIRE_POS: [-9.5, Y(2) + 2, 0], COLLAPSE_BOX: [9, 15, -6.5, -3.5, Y(2), Y(2) + 4],
     fireSize: 18, fireGlow: 2, noDroneTrails: true,
     PERSON: { p: [21, Y(2), 0], t: T.personSeen + 0.6, rescued: T.reach, carriedBy: 'F1', label: 'Person · alive' },
     ENTRANCES: [
@@ -722,7 +722,7 @@ function swarm() {
       { id: 'B', name: 'Safe zone', p: [28, 0, -5], axis: 'x', ok: true, t: 56, lab: [33, 0.4, -1.8] },
     ],
     BRIEFING: [
-      { t: 36, text: 'Fire · level 1', src: 'D2 thermal', tone: 'heat' },
+      { t: 36, text: 'Fire · level 2', src: 'D3 thermal', tone: 'heat' },
       { t: 38, text: 'Collapse · garage + level 1', src: 'D1 + D2', tone: 'heat' },
       { t: T.personSeen, text: '3 people · L2, L1, garage', src: 'thermal + radar', tone: 'fix' },
       { t: T.personSeen, text: 'Hot pipe · rejected', src: 'D3 + D4', tone: 'gas' },
@@ -750,11 +750,11 @@ function swarm() {
 
 // ---------- selection ----------
 const hash = typeof location !== 'undefined' ? location.hash : '';
-// Only the swarm film is offered. The earlier versions stay reachable by URL hash:
-// #concept, #hall, #mall, #rescue.
+// Only the swarm film is offered. Earlier versions open only with an explicit
+// #old-concept, #old-hall, #old-mall or #old-rescue (old links land on the film).
 export const SCENES = [['swarm', 'Swarm']];
 const pick = { concept, hall, mall, rescue, swarm };
-const key = Object.keys(pick).find((k) => hash.replace('#', '') === k) || 'swarm';
+const key = Object.keys(pick).find((k) => hash.replace('#', '') === `old-${k}`) || 'swarm';
 export const SCENE = pick[key]();
 export const DRONE_COLORS = SCENE.colors || DEFAULT_COLORS;
 export const {

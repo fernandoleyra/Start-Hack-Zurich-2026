@@ -22,6 +22,7 @@ const LEAD = SCENE.lead || 'F3';
 const FILM = !!SCENE.beams;
 const FILM2 = !!SCENE.film2;
 const N = INTRO.length;
+if (/^#(concept|hall|mall|rescue)$/.test(location.hash)) history.replaceState(null, '', location.pathname + location.search);
 
 // ---------- renderer ----------
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
@@ -168,7 +169,8 @@ const switchHtml = '<div class="switch" role="group" aria-label="Positioning"><b
 function photoCard(ph) {
   const f = el('div', 'photo', `<span>${ph.alt}</span>`);
   const img = new Image(); img.alt = '';
-  img.addEventListener('load', () => f.replaceChildren(img));
+  const cap = ph.name ? el('p', 'photo-name', ph.name) : null;
+  img.addEventListener('load', () => f.replaceChildren(img, ...(cap ? [cap] : [])));
   img.src = ph.src;
   return f;
 }
