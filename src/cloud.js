@@ -2,7 +2,7 @@
 // Each point stores when it was first observed and by which drone, so the
 // whole map can be scrubbed on the timeline without re-simulating.
 import * as THREE from 'three';
-import { B, DRONES, DRONE_COLORS, LOCAL_MAP_OFFSETS, TOTAL, T, HAZARDS, COLLAPSE_BOX, INT_BAND, posAt } from './scenario.js';
+import { B, SCENE, DRONES, DRONE_COLORS, LOCAL_MAP_OFFSETS, TOTAL, T, HAZARDS, COLLAPSE_BOX, INT_BAND, posAt } from './scenario.js';
 
 const VERT = /* glsl */`
   attribute float aReveal;
@@ -10,7 +10,7 @@ const VERT = /* glsl */`
   attribute float aKind;
   attribute float aZone;
   attribute float aHeat;
-  uniform float uTime, uDrift, uSize, uScale, uCollapseT, uRescanT, uShellFade, uCutY, uHeatT, uT0;
+  uniform float uTime, uDrift, uSize, uScale, uCollapseT, uRescanT, uShellFade, uCutY, uHeatT, uT0, uBeam;
   uniform vec3 uOffsets[6];
   uniform vec3 uColors[6];
   uniform vec3 uShared;
@@ -24,13 +24,24 @@ const VERT = /* glsl */`
     p += uOffsets[d] * uDrift * clamp((aReveal - uT0) / 22.0, 0.25, 1.5);
     float age = uTime - aReveal;
     float seen = step(0.0, age);
-    float flash = exp(-max(age, 0.0) * 1.1);
+    // with colour-coded drones a fresh point arrives in its drone's colour, then joins the shared map
+    float flash = exp(-max(age, 0.0) * mix(1.1, 0.4, uBeam));
     vec3 base = mix(uShared, uColors[d], uDrift);
     base = mix(base, vec3(0.86, 0.9, 0.92), (1.0 - aKind) * 0.45 * (1.0 - uDrift));
     base = mix(base, vec3(1.0, 0.42, 0.2), aHeat * step(uHeatT, uTime) * (1.0 - uDrift));
-    vColor = mix(base, vec3(1.0), flash * 0.75);
+    vColor = mix(base, mix(vec3(1.0), uColors[d], uBeam), flash * mix(0.75, 0.95, uBeam));
     vAlpha = seen * (0.3 + 0.6 * flash + 0.35 * aKind) * mix(1.0, 1.0 - 0.8 * uShellFade, 1.0 - aKind);
-    if (aZone > 0.5 && uTime > uCollapseT) {
+    if (aZone > 1.5) {
+      // ghost: the corridor as it was first scanned, shown while the re-scan disagrees
+      vColor = vec3(0.92, 0.96, 1.0);
+      vAlpha = seen * 0.4 * step(uRescanT, uTime) * step(uTime, uCollapseT);
+    } else if (aZone > 0.5 && uTime > uRescanT && uTime <= uCollapseT) {
+      float k = clamp((uTime - uRescanT) / 1.5, 0.0, 1.0);
+      p.y -= k * (0.3 + 0.55 * hash(position.xz));
+      vColor = mix(vColor, vec3(1.0, 0.2, 0.28), k);
+      vAlpha = seen * 0.95;
+    }
+    if (aZone > 0.5 && aZone < 1.5 && uTime > uCollapseT) {
       float k = clamp((uTime - uCollapseT) / 1.2, 0.0, 1.0);
       p.y -= k * k * (0.4 + 2.6 * hash(position.xz));
       p.xz += k * (vec2(hash(position.zy), hash(position.yx)) - 0.5) * 1.6;
@@ -95,14 +106,21 @@ export function stamp(pos, kind) {
 
 // shellPts / interiorPts: Float32Array xyz.
 export function buildCloud(shellPts, interiorPts) {
-  const nS = shellPts.length / 3, nI = interiorPts.length / 3, n = nS + nI;
-  const pos = new Float32Array(n * 3); pos.set(shellPts); pos.set(interiorPts, nS * 3);
+  const [gx0, gx1, gz0, gz1, gy0, gy1] = COLLAPSE_BOX;
+  // When the re-scan comes before the collapse, keep a ghost copy of the first scan there.
+  const ghosts = [];
+  if (T.rescan < T.collapse) for (let i = 0; i < interiorPts.length; i += 3) {
+    const x = interiorPts[i], y = interiorPts[i + 1], z = interiorPts[i + 2];
+    if (x > gx0 && x < gx1 && z > gz0 && z < gz1 && y > gy0 && y < gy1) ghosts.push(x, y, z);
+  }
+  const nS = shellPts.length / 3, nI = interiorPts.length / 3, nG = ghosts.length / 3, n = nS + nI + nG;
+  const pos = new Float32Array(n * 3); pos.set(shellPts); pos.set(interiorPts, nS * 3); pos.set(ghosts, (nS + nI) * 3);
   const kind = new Float32Array(n), zone = new Float32Array(n), heat = new Float32Array(n);
   const [cx0, cx1, cz0, cz1, cy0, cy1] = COLLAPSE_BOX;
   const fire = HAZARDS.find((h) => h.kind === 'heat');
   for (let i = 0; i < n; i++) {
     const x = pos[i * 3], y = pos[i * 3 + 1], z = pos[i * 3 + 2];
-    if (i >= nS) { kind[i] = 1; if (x > cx0 && x < cx1 && z > cz0 && z < cz1 && y > cy0 && y < cy1) zone[i] = 1; }
+    if (i >= nS) { kind[i] = 1; if (i >= nS + nI) zone[i] = 2; else if (x > cx0 && x < cx1 && z > cz0 && z < cz1 && y > cy0 && y < cy1) zone[i] = 1; }
     if (fire) {
       const [x0, x1, z0, z1] = fire.box, y0 = fire.level * B.floorH;
       const d = Math.hypot(Math.max(x0 - x, 0, x - x1), Math.max(z0 - z, 0, z - z1), Math.max(y0 - y, 0, y - y0 - 3.5));
@@ -122,7 +140,7 @@ export function buildCloud(shellPts, interiorPts) {
   const mat = new THREE.ShaderMaterial({
     vertexShader: VERT, fragmentShader: FRAG, transparent: true, depthWrite: false,
     uniforms: {
-      uTime: { value: 0 }, uDrift: { value: 0 }, uSize: { value: 0.105 }, uShellFade: { value: 0 }, uCutY: { value: 99 }, uHeatT: { value: T.heatSeen }, uT0: { value: Math.min(...DRONES.flatMap((d) => d.scans.map((s) => s[0]))) }, uScale: { value: 800 },
+      uTime: { value: 0 }, uDrift: { value: 0 }, uSize: { value: 0.105 }, uShellFade: { value: 0 }, uCutY: { value: 99 }, uHeatT: { value: T.heatSeen }, uBeam: { value: SCENE.beams ? 1 : 0 }, uT0: { value: Math.min(...DRONES.flatMap((d) => d.scans.map((s) => s[0]))) }, uScale: { value: 800 },
       uCollapseT: { value: T.collapse }, uRescanT: { value: T.rescan },
       uOffsets: { value: LOCAL_MAP_OFFSETS.map((o) => new THREE.Vector3(...o)) },
       uColors: { value: DRONE_COLORS.map((c) => new THREE.Color(c)) },

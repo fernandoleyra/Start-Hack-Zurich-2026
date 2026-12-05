@@ -5,7 +5,7 @@ import { Line2 } from 'three/examples/jsm/lines/Line2.js';
 import { LineGeometry } from 'three/examples/jsm/lines/LineGeometry.js';
 import { LineMaterial } from 'three/examples/jsm/lines/LineMaterial.js';
 import {
-  B, T, DRONES, CREW, ENGINE, HAZARDS, PERSON, ENTRANCES, DRONE_COLORS, FIRE_POS,
+  B, T, SCENE, DRONES, CREW, ENGINE, HAZARDS, PERSON, ENTRANCES, DRONE_COLORS, FIRE_POS,
   posAt, fixAt, isInside, anchorsAt, clockAt, ENGINE_ARRIVAL_CLOCK, fmtClock,
 } from './scenario.js';
 import { routeOut } from './egress.js';
@@ -59,18 +59,22 @@ export function createActors(scene, labelRoot, renderer) {
 
   DRONES.forEach((d, i) => {
     const g = new THREE.Group();
+    const tint = SCENE.beams ? DRONE_COLORS[i] : C.fix;
     const body = new THREE.Mesh(new THREE.OctahedronGeometry(0.42), new THREE.MeshBasicMaterial({ color: '#f4f6f7' }));
     const arms = new THREE.Mesh(new THREE.TorusGeometry(0.72, 0.045, 6, 20), new THREE.MeshBasicMaterial({ color: '#cfd6da' }));
     arms.rotation.x = Math.PI / 2;
-    const halo = sprite(C.fix, 2.6);
+    const halo = sprite(tint, 2.6);
     const plumb = new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3(0, -1, 0)]),
       new THREE.LineBasicMaterial({ color: '#b9c2c8', transparent: true, opacity: 0.28, depthWrite: false }));
     const ring = new THREE.Mesh(new THREE.RingGeometry(1.25, 1.42, 40), new THREE.MeshBasicMaterial({ color: C.fix, transparent: true, opacity: 0.9, side: THREE.DoubleSide, depthWrite: false }));
     ring.rotation.x = -Math.PI / 2; ring.visible = false;
-    const sweep = new THREE.Mesh(new THREE.SphereGeometry(1, 20, 12), new THREE.MeshBasicMaterial({ color: C.fix, transparent: true, opacity: 0.045, depthWrite: false, wireframe: true }));
-    g.add(body, arms, halo, plumb, ring, sweep); g.renderOrder = 6; groups.units.add(g);
-    units.push({ ...d, kind: 'drone', index: i, color: DRONE_COLORS[i], g, body, arms, halo, plumb, ring, sweep, p: [0, 0, 0],
-      lab: label('tag-drone', d.id), trail: trail(d.keys, C.fix, 1, d.keys[1][0] - 0.5, 0.3), enteredAt: null, state: {} });
+    const sweep = new THREE.Mesh(new THREE.SphereGeometry(1, 20, 12), new THREE.MeshBasicMaterial({ color: tint, transparent: true, opacity: SCENE.beams ? 0.09 : 0.045, depthWrite: false, wireframe: true }));
+    // scan beam: a soft cone under the drone in its own colour
+    const beam = new THREE.Mesh(new THREE.ConeGeometry(1, 1, 28, 1, true), new THREE.MeshBasicMaterial({ color: tint, transparent: true, opacity: 0.16, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending }));
+    beam.geometry.translate(0, -0.5, 0); beam.visible = false;
+    g.add(body, arms, halo, plumb, ring, sweep, beam); g.renderOrder = 6; groups.units.add(g);
+    units.push({ ...d, kind: 'drone', index: i, color: DRONE_COLORS[i], tint, g, body, arms, halo, plumb, ring, sweep, beam, p: [0, 0, 0],
+      lab: label('tag-drone', d.id), trail: trail(d.keys, tint, SCENE.beams ? 1.6 : 1, d.keys[1][0] - 0.5, 0.3), enteredAt: null, state: {} });
   });
 
   CREW.forEach((c) => {
@@ -126,7 +130,7 @@ export function createActors(scene, labelRoot, renderer) {
     r.rotation.x = -Math.PI / 2; r.position.y = 0.12;
     person.add(m, s, r); person.userData.ring = r; person.position.set(...PERSON.p); groups.hazards.add(person);
   }
-  const personLab = label('tag-haz tag-person', 'Casualty'); personLab.p.set(PERSON.p[0], PERSON.p[1] + 2.6, PERSON.p[2]);
+  const personLab = label('tag-haz tag-person', PERSON.label || 'Casualty'); personLab.p.set(PERSON.p[0], PERSON.p[1] + 2.6, PERSON.p[2]);
 
   const doors = ENTRANCES.map((e) => {
     const col = e.ok ? C.safe : C.heat;
@@ -165,6 +169,8 @@ export function createActors(scene, labelRoot, renderer) {
       if (id === 'F3' && t >= T.mayday && t < T.f3Out) return true;
       return manualMayday.has(id);
     },
+    // a crew that is being led along the planned route (no emergency)
+    guided(id, t) { const g = SCENE.GUIDE; return !!g && g.ids.includes(id) && t >= g.from; },
     update(t, realDt, wall) {
       const show = !api.intro;
       groups.units.visible = show; groups.hazards.visible = show && api.showHazards; groups.links.visible = show; groups.tracks.visible = show;
@@ -202,7 +208,9 @@ export function createActors(scene, labelRoot, renderer) {
           u.ring.scale.setScalar(anchored ? pulse : 1);
           u.sweep.visible = !!scan && !anchored;
           if (scan) u.sweep.scale.setScalar(scan[2] * (0.25 + 0.06 * Math.sin(wall * 5 + u.index)));
-          u.halo.material.color.set(anchored ? C.fix : sel ? '#ffffff' : C.fix);
+          u.halo.material.color.set(sel && !anchored ? '#ffffff' : u.tint);
+          u.beam.visible = !!SCENE.beams && !!scan && !anchored;
+          if (u.beam.visible) { const hgt = Math.max(1.5, u.p[1] - (inside ? fix.level * B.floorH : 0)); u.beam.scale.set(hgt * 0.85 + 1.2, hgt, hgt * 0.85 + 1.2); u.beam.material.opacity = 0.13 + 0.05 * Math.sin(wall * 6 + u.index); }
           u.halo.scale.setScalar(sel ? 4.2 : anchored ? 3.4 : 2.6);
           const floorY = inside ? fix.level * B.floorH : 0;
           u.plumb.scale.y = Math.max(0.01, u.p[1] - floorY);
@@ -210,6 +218,7 @@ export function createActors(scene, labelRoot, renderer) {
           u.lab.dy = -16;
           u.lab.el.textContent = anchored ? `${u.id} anchor` : u.id;
           u.lab.el.classList.toggle('is-anchor', anchored);
+          if (SCENE.beams) { const st = u.lab.el.style; st.borderColor = u.tint; st.color = anchored ? '' : u.tint; st.background = anchored ? u.tint : ''; u.ring.material.color.set(u.tint); }
           u.trail.line.geometry.instanceCount = Math.max(0, Math.min(u.trail.n - 1, Math.floor((t - u.trail.t0) / TRAIL_DT)));
         } else if (u.kind === 'crew') {
           const onEngine = t < first;
@@ -264,13 +273,19 @@ export function createActors(scene, labelRoot, renderer) {
         const fresh = Math.exp(-(t - h.t) * 0.6);
         const breathe = h.kind === 'heat' ? 0.05 * Math.sin(wall * 4) : 0;
         h.fill.material.opacity = (h.kind === 'collapse' ? 0.22 : 0.14) + breathe + fresh * 0.3;
+        if (h.label2) h.lab.el.textContent = t >= h.t2 ? h.label2 : h.label;
       }
       const fireK = Math.min(1, 0.55 + t / 160);
       fireGlow.material.opacity = (0.13 + 0.04 * Math.sin(wall * 7) + 0.03 * Math.sin(wall * 13)) * fireK;
       fireLight.intensity = 180 * fireK * (0.8 + 0.2 * Math.sin(wall * 9));
-      const pOn = t >= PERSON.t && t < PERSON.rescued && api.cut >= 2;
-      person.visible = pOn; personLab.show = pOn;
-      person.userData.ring.scale.setScalar(1 + 0.25 * Math.sin(wall * 4));
+const carrier = PERSON.carriedBy && t >= PERSON.rescued ? byId[PERSON.carriedBy] : null;
+      const pOn = t >= PERSON.t && (t < PERSON.rescued || !!carrier) && api.cut >= 2;
+      person.visible = pOn && !carrier; personLab.show = pOn;
+      if (carrier) { personLab.p.set(carrier.p[0], carrier.p[1] + 3.4, carrier.p[2]); personLab.el.textContent = carrier.state.out ? 'Survivor out' : 'Survivor'; }
+      else { personLab.p.set(PERSON.p[0], PERSON.p[1] + 2.6, PERSON.p[2]); personLab.el.textContent = PERSON.label || 'Casualty'; }
+      const beat = (wall * 0.9) % 1; // pulsing marker
+      person.userData.ring.scale.setScalar(SCENE.beams ? 0.6 + beat * 2.4 : 1 + 0.25 * Math.sin(wall * 4));
+      person.userData.ring.material.opacity = SCENE.beams ? 0.9 * (1 - beat) : 0.8;
       for (const d of doors) { const on = t >= d.t; d.frame.visible = on; d.lab.show = on; d.lab.el.textContent = `Entrance ${d.id}`; }
 
       // ways out (recomputed a few times per second: cheap, and it follows the map)
@@ -279,11 +294,18 @@ export function createActors(scene, labelRoot, renderer) {
         routeClock = 0;
         for (const u of units) {
           if (u.kind !== 'crew') continue;
-          const want = api.showRoutes && u.state.mayday && !api.intro;
+          const want = api.showRoutes && (u.state.mayday || api.guided(u.id, t)) && !api.intro;
           const r = u.g.visible && u.state.fix.inside ? routeOut(u.p, t) : null;
           u.route = r;
           setRoute(u.id, want ? r : null);
         }
+      }
+      // the planned way in and out, from the person to the best exit the map knows
+      const plan = SCENE.PLAN;
+      if (routeClock === 0) {
+        const on = !!plan && t >= plan.from && t < plan.until && !api.intro;
+        api.plan = plan && t >= plan.from ? routeOut(PERSON.p, t) : null;
+        setRoute('plan', on ? api.plan : null);
       }
       routeMat.dashOffset = -wall * 2.2;
     },

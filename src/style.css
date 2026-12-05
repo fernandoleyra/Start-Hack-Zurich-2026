@@ -231,3 +231,26 @@ h1, .display { font: 700 clamp(54px, 8.6vw, 148px)/0.88 var(--display); text-tra
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
 }
+
+/* ---------- scene picker ---------- */
+#scenes { display: flex; border: 1px solid var(--line); }
+#scenes button { position: relative; padding: 6px 10px; border: 0; font: 400 12px/1 var(--mono); color: var(--ash); }
+#scenes button + button { border-left: 1px solid var(--line); }
+#scenes button.is-on { background: var(--bone); color: #101214; }
+#scenes button span { display: none; }
+#scenes button.is-on span { display: inline; margin-left: 8px; }
+#scenes button:not(.is-on):hover { color: var(--bone); border-bottom: 0; }
+#scenes button:not(.is-on):hover::after { content: attr(title); position: absolute; right: 0; top: calc(100% + 6px); white-space: nowrap; padding: 5px 8px; background: #15181b; border: 1px solid var(--line); color: var(--bone); }
+.top-r { align-items: center; }
+
+/* ---------- rescue story: tablet route and visor ---------- */
+#brief-route { margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--line); display: grid; grid-template-columns: 10px 1fr; gap: 3px 10px; align-items: center; }
+#brief-route i { width: 10px; height: 3px; background: var(--safe); }
+#brief-route b { font: 600 24px/1 var(--display); text-transform: uppercase; letter-spacing: 0.04em; color: var(--safe); }
+#brief-route span { grid-column: 2; font: 400 11.5px/1 var(--mono); color: var(--ash); }
+#brief-route.is-new b { animation: blink 0.5s 4 alternate; }
+@keyframes blink { to { color: #fff; } }
+.is-film #mayday { display: none; }
+.is-film #watch { width: 100%; height: 150px; border-radius: 75px 75px 26px 26px; border-color: rgba(111, 224, 138, 0.5); }
+.is-film #w-arrow { fill: var(--safe); }
+#banner[data-tone='safe'] { border-color: var(--safe); }

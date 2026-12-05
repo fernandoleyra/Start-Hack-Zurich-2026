@@ -1,12 +1,15 @@
 // Scenarios: everything that happens, as data. All times are demo seconds and the
 // mission is deterministic, so the timeline can be scrubbed freely.
 // Two scenes share the same engine:
-//   #hall     the scanned hall (photogrammetry), one level
-//   #concept  a schematic three-level building
+//   #concept  1: a schematic three-level building
+//   #hall     2: the scanned hall (photogrammetry), one level
+//   #mall     3: night rescue in a burning shopping mall, four colour-coded drones
+//   #rescue   4: the same rescue story inside the scanned hall
 // The page picks one from the URL hash when it loads.
 
 export const PRODUCT = 'LOTSE';
-export const DRONE_COLORS = ['#58d5e8', '#f0a44b', '#b48cf2', '#7fd97a', '#f27a9b', '#e6dc6a'];
+const DEFAULT_COLORS = ['#58d5e8', '#f0a44b', '#b48cf2', '#7fd97a', '#f27a9b', '#e6dc6a'];
+const BEAM_COLORS = ['#3fd9f5', '#ff4fd0', '#f7e04a', '#5fe98a', '#3fd9f5', '#ff4fd0'];
 
 // ---------- path helpers ----------
 const lerp = (a, b, k) => a + (b - a) * k;
@@ -317,9 +320,244 @@ function concept() {
   };
 }
 
+
+// =====================================================================================
+// Scenes 3 and 4: the rescue story. Four drones, one colour each, one shared map;
+// a person is found, a route is planned, a re-scan flags a corridor before it falls.
+// =====================================================================================
+const RESCUE_TEXT = (place) => ({
+  call: ['The call', null, place.call, 'No position, no map. This is every alarm today.'],
+  launch: ['Faster than the trucks', 'Launch', 'Four caged drones leave the rooftop hub with the alarm and overtake the engines on the way.',
+    'RTK GNSS: drones and trucks share one coordinate frame from the first second.'],
+  enter: ['Four ways in', 'Entry', place.enter, 'GNSS drops at the opening. Inertial, barometer, vision and UWB carry the same frame inside.'],
+  map: ['One shared brain', 'One map', 'Four scans stream into one map at the same time. No stitching, no seams: every point already knows where it belongs.',
+    'No drift, so nothing has to be merged.'],
+  found: ['Someone is alive', 'Found', 'Thermal sees a body, radar sees breathing. The marker lands on the map at a position a crew can walk to.',
+    'A detection is only useful with coordinates.'],
+  tablet: ['The way in, before arrival', 'Tablet', 'In the moving truck the crew studies the live map: the fire, the person, and one green line in and out.',
+    'The truck is in the same frame as the map.'],
+  rescan: ['The map changes its mind', 'Re-scan', 'A drone passes a corridor it scanned minutes ago. The ceiling has moved. The corridor turns red and the route is recalculated.',
+    'Two scans can only be compared because both carry the same trusted position.'],
+  in: ['Follow the line', 'Rescue', 'The crew follows the new route on their visor. Parked drones hold their position all the way to the survivor.',
+    'Handover at the door: GNSS fades out, UWB anchors and inertial tracking take over.'],
+  collapse: ['It falls behind them', 'Collapse', 'The flagged corridor comes down. Nobody is in it.', 'The map knew first.'],
+  out: ['Out', null, 'The survivor is carried out the way the map chose. Every step is on the record.', 'A complete position record for debrief, training and insurers.'],
+});
+const RESCUE_PANELS = { map: 'map', found: 'brief', tablet: 'brief', rescan: 'brief', in: 'mayday', collapse: 'mayday', out: 'replay' };
+// rows: [id, t0, t1, clock0, clock1, cam, extra]
+function rescuePhases(place, rows) {
+  const text = RESCUE_TEXT(place);
+  return rows.map(([id, t0, t1, c0, c1, cam, extra]) => {
+    const [title, short, body, pos] = text[id];
+    return { id, t0, t1, clock: [c0, c1], title, short: short || undefined, body, pos, panel: RESCUE_PANELS[id], cam, ...extra };
+  });
+}
+const rescueEvents = (T, lead, where) => [
+  { t0: T.personSeen, t1: T.personSeen + 5, tone: 'fix', text: 'Thermal and radar agree: one person, alive.' },
+  { t0: T.rescan, t1: T.rescan + 6, tone: 'mayday', text: `Re-scan: the ceiling over ${where} has shifted. Route recalculated.` },
+  { t0: T.collapse, t1: T.collapse + 6, tone: 'heat', text: `${where[0].toUpperCase()}${where.slice(1)} has collapsed. Flagged ${Math.round(T.collapseClock - T.rescanClock)} s ago. Nobody was in it.` },
+  { t0: T.out, t1: T.out + 8, tone: 'safe', text: `Survivor out with ${lead}.` },
+];
+
+function mall() {
+  const B = { hx: 26, hz: 16, floorH: 4.5, floors: 3 };
+  const TOTAL = 146;
+  const T = {
+    launch: 8, heatSeen: 30, doorAnchor: 36, personSeen: 57, gasSeen: 1e9, stairClear: 62, route: 64,
+    anchors: 68, rescan: 79, engineArrives: 86, reach: 109, collapse: 114, out: 131,
+    mayday: 1e9, f3Out: 1e9, rescanClock: 478, collapseClock: 742,
+  };
+  const Y = (l) => l * B.floorH, FLY = 2.7;
+  const hub = (i) => [T.launch, -226 + i * 3, 15, -7 + i * 2];
+  const cruise = (i) => [[14, -150, 13 + i, 31 - i * 2], [20, -60, 14 + i, 28 - i * 3]];
+  const DRONES = [
+    { id: 'D1', role: 'Garage', anchorAt: T.anchors, anchorName: 'West stairs, garage',
+      keys: [hub(0), ...cruise(0), [24, -34, 4, 0], [27, -26, FLY, 0], ...at(FLY, [[30, -20, 0], [34, -12, 6], [38, -4, -6], [42, 4, 5], [46, 12, -5], [50, 16, 0], [56, 4, 0], [62, -12, 0]]), [66, -23, 3.3, 4]],
+      scans: [[22, 27, 12, 'ext'], [27, 64, 8.5, 'int']] },
+    { id: 'D2', role: 'Window, level 1', anchorAt: T.anchors, anchorName: 'West stairs, level 1',
+      keys: [hub(1), ...cruise(1), [24, -12, 10, 24], [28, -12, Y(1) + FLY, 16], ...at(Y(1) + FLY, [[31, -12, 9], [34, -12, 0], [38, -4, -8], [42, 4, 0], [46, 12, 8], [50, 4, 8], [54, -4, 0], [60, -18, 0]]), [66, -23, Y(1) + 3.3, 4]],
+      scans: [[22, 28, 12, 'ext'], [28, 62, 8.5, 'int']] },
+    { id: 'D3', role: 'Roof', anchorAt: T.anchors, anchorName: 'Level 2, west',
+      keys: [hub(2), ...cruise(2), [24, 4, 22, 0], [27, 4, 16, 0], [31, 4, Y(2) + FLY, 0], ...at(Y(2) + FLY, [[35, -1, 0], [39, -4, 0], [43, -12, -7], [47, -18, 0], [51, -12, 8], [T.personSeen - 1.5, -5, 8], [T.personSeen + 4, -4, 7], [64, -12, 0]]), [67, -14, Y(2) + 3.3, 0]],
+      scans: [[22, 27, 12, 'ext'], [30, 63, 8.5, 'int']] },
+    { id: 'D4', role: 'Window, level 2', anchorAt: null, patrolFrom: 70, rescan: [T.rescan, T.rescan + 8],
+      keys: [hub(3), ...cruise(3), [24, 12, 14, -24], [29, 12, Y(2) + FLY, -16], ...at(Y(2) + FLY, [[32, 12, -9], [36, 12, 0], [40, 16, 7], [44, 10, 8], [48, 4, 8], [52, 10, -8], [58, 12, 0], [70, 10, 0], [75, 6, 0], [T.rescan - 1, 1.5, 0], [T.rescan + 9, 1.5, 0], [92, -6, -4], [100, -9, 3], [T.collapse + 2, -9, 3], [124, -18, 0], [TOTAL, -18, 0]])],
+      scans: [[22, 29, 12, 'ext'], [29, TOTAL, 8, 'int']] },
+  ];
+  const f1 = [[88, -37, 0, 22], [92, -29, 0, 0], [94, -20, 0, 0], [95.5, -23, 0, 4], [100, -23, Y(2), 4], [101.5, -20, Y(2), 0], [104, -12, Y(2), 0], [106.5, -4, Y(2), 0],
+    [108.5, -4, Y(2), 8.4], [T.reach + 2, -4, Y(2), 8.4], [113, -4, Y(2), 0], [115.5, -12, Y(2), 0], [118, -20, Y(2), 0], [119.5, -23, Y(2), 4], [124, -23, 0, 4],
+    [125.5, -20, 0, 0], [128, -29, 0, 0], [T.out + 1, -37, 0, 8]];
+  const f2 = f1.map(([t, x, y, z]) => [t + 1.1, x - 0.2, y, z + 0.9]);
+  const f3 = [[89, -38, 0, 23], [93.5, -29, 0, 0.8], [95.5, -20, 0, 0.8], [97, -23, 0, 4.6], [100, -23, Y(1), 4.6], [102, -20, Y(1), 0], [105, -12, Y(1), 0], [108, -6, Y(1), -1],
+    [120, -6, Y(1), -1], [123, -12, Y(1), 0], [125.5, -20, Y(1), 0], [127, -23, Y(1), 4.6], [129.5, -23, 0, 4.6], [131, -20, 0, 0.8], [133.5, -29, 0, 0.8], [136, -38, 0, 10]];
+
+  const nodes = [], edges = [];
+  const key = (l, n) => `${l}:${n}`;
+  const CX = [-20, -12, -4, 4, 12];
+  for (let l = 0; l < 3; l++) {
+    const add = (n, x, z) => nodes.push({ id: key(l, n), p: [x, Y(l), z] });
+    for (const x of CX) add(`C${x}`, x, 0);
+    add('W', -23, 4); edges.push([key(l, 'W'), key(l, 'C-20')]);
+    for (let i = 0; i < CX.length - 1; i++) edges.push([key(l, `C${CX[i]}`), key(l, `C${CX[i + 1]}`)]);
+    if (l) for (const x of [-12, -4, 4, 12]) { add(`S${x}`, x, 8.4); add(`N${x}`, x, -8.4); edges.push([key(l, `S${x}`), key(l, `C${x}`)], [key(l, `N${x}`), key(l, `C${x}`)]); }
+    if (l) edges.push([key(l - 1, 'W'), key(l, 'W'), 2], [key(l - 1, 'C4'), key(l, 'C4'), 1.6]);
+  }
+  nodes.push({ id: '0:G4', p: [4, 0, 10] }, { id: 'XA', p: [-29, 0, 0], exit: 'A' }, { id: 'XB', p: [4, 0, 19], exit: 'B' });
+  edges.push(['0:G4', '0:C4'], ['XB', '0:G4'], ['XA', '0:C-20']);
+
+  return {
+    key: 'mall', label: 'Mall rescue', site: { kind: 'mall', hub: [-222, 14, -5] }, colors: BEAM_COLORS, beams: true, lead: 'F1',
+    B, TOTAL, T, DRONES,
+    CREW: [
+      { id: 'F1', role: 'Rescue team', keys: f1, air0: 300, airRate: 2.2 },
+      { id: 'F2', role: 'Rescue team', keys: f2, air0: 300, airRate: 2.4 },
+      { id: 'F3', role: 'Attack team', keys: f3, air0: 300, airRate: 2.8 },
+    ],
+    ENGINE: { id: 'E1', role: 'Engine 1', keys: [[T.launch, -212, 0, 27], [T.engineArrives, -42, 0, 27]] },
+    ENGINE_ARRIVAL_CLOCK: 560,
+    PHASES: rescuePhases({
+      call: 'Night. A shopping mall is burning and its east wing has already come down. One call, one address.',
+      enter: 'The garage, two windows, the roof. Each drone takes a different way in and scans in its own colour.',
+    }, [
+      ['call', 0, 8, 0, 20, { p: [74, 42, 84], t: [0, 6, 0], orbit: 0.3 }, { xray: 0 }],
+      ['launch', 8, 24, 20, 170, { follow: 'E1', off: [-40, 20, 34], look: [6, 9, -26] }, { xray: 0 }],
+      ['enter', 24, 36, 170, 230, { p: [-52, 40, 80], t: [-2, 6, 0] }, { xray: 0.55 }],
+      ['map', 36, 56, 230, 330, { p: [50, 54, 66], t: [0, 5, 0], orbit: 0.3 }, { xray: 1 }],
+      ['found', 56, 64, 330, 380, { p: [-26, 40, 50], t: [-5, 8, 5] }, { xray: 1 }],
+      ['tablet', 64, 76, 380, 460, { p: [34, 50, 70], t: [0, 4, 3] }, { xray: 1 }],
+      ['rescan', 76, 88, 460, 570, { p: [16, 50, 46], t: [-2, 8, 0] }, { xray: 1 }],
+      ['in', 88, 112, 570, 730, { p: [-66, 44, 44], t: [-12, 5, 2] }, { xray: 1, select: 'F1' }],
+      ['collapse', 112, 122, 730, 790, { p: [-14, 50, 48], t: [-5, 8, 2] }, { xray: 1 }],
+      ['out', 122, TOTAL, 790, 860, { p: [-72, 30, 52], t: [-18, 3, 4], orbit: 0.3 }, { xray: 1 }],
+    ]),
+    HAZARDS: [
+      { id: 'fire', kind: 'heat', level: 1, box: [4, 17, -16, -3], t: T.heatSeen, label: 'Fire, level 1' },
+      { id: 'wing', kind: 'collapse', level: 0, box: [18, 26, -16, 16], t: 34, label: 'East wing down' },
+      { id: 'collapse', kind: 'collapse', level: 2, box: [-2, 4, -3, 3], t: T.rescan, label: 'Ceiling shifted', t2: T.collapse, label2: 'Collapsed' },
+    ],
+    FIRE_POS: [11, 7, -9], COLLAPSE_BOX: [-2, 4, -3.2, 3.2, 9, 13.6],
+    PERSON: { p: [-4, 9, 9.4], t: T.personSeen, rescued: T.reach, carriedBy: 'F1', label: 'Person, alive' },
+    ENTRANCES: [
+      { id: 'A', p: [-26, 0, 0], axis: 'x', note: 'Garage ramp', ok: true, t: 27, lab: [-29, 0.4, 0] },
+      { id: 'B', p: [4, 0, 16], axis: 'z', note: 'Garage south', ok: true, t: 30, lab: [4, 0.4, 18.4] },
+    ],
+    BRIEFING: [
+      { t: T.heatSeen, text: 'Fire on level 1, north-east', src: 'D2 thermal', tone: 'heat' },
+      { t: 34, text: 'East wing collapsed, no entry', src: 'D4 camera', tone: 'heat' },
+      { t: T.personSeen, text: 'One person alive, level 2 south', src: 'D3 thermal + radar', tone: 'fix' },
+      { t: T.rescan, text: 'Level 2 corridor: ceiling shifted, avoid', src: 'D4 re-scan', tone: 'heat' },
+    ],
+    PLAN: { from: T.route, until: T.reach },
+    GUIDE: { ids: ['F1'], from: T.reach },
+    WATCH_BRIEF: 'Follow the line.',
+    EVENTS: rescueEvents(T, 'F1 and F2', 'the level 2 corridor'),
+    STATS: (clock) => [
+      [fmtClock(560 - clock(T.route)), 'minutes of map before the engine arrived'],
+      ['0', 'maps merged'],
+      [`${Math.round(T.collapseClock - T.rescanClock)} s`, 'of warning before the corridor fell'],
+    ],
+    GRAPH: {
+      nodes, edges,
+      penalty: (id, t) => (t >= T.heatSeen && (id === '1:N4' || id === '1:N12') ? 200 : 0) + (t >= T.heatSeen && id === '1:C12' ? 15 : 0),
+      blocked: (e, t) => t >= T.rescan && ((e.a === '2:C-4' && e.b === '2:C4') || (e.a === '2:C4' && e.b === '2:C-4')),
+    },
+    INT_BAND: 3,
+    inside: (p) => Math.abs(p[0]) < B.hx && Math.abs(p[2]) < B.hz && p[1] < B.floors * B.floorH + 0.3,
+    doorDepth: (p) => Math.min(B.hx - Math.abs(p[0]), B.hz - Math.abs(p[2])),
+    levelOf: (y) => Math.max(0, Math.min(B.floors - 1, Math.round((y - 0.4) / B.floorH))),
+    INTRO_CAM: { p: [74, 42, 84], t: [0, 6, 0] },
+  };
+}
+
+function rescue() {
+  const base = hall();
+  const TOTAL = 124;
+  const T = {
+    launch: 7, heatSeen: 27, doorAnchor: 20, personSeen: 43.5, gasSeen: 36, stairClear: 48, route: 50,
+    anchors: 54, rescan: 63, engineArrives: 68, reach: 89, collapse: 95, out: 108,
+    mayday: 1e9, f3Out: 1e9, rescanClock: 420, collapseClock: 664,
+  };
+  const FLY = 2.7;
+  const station = (i) => [T.launch, -150 + i * 4, 34 + i * 2, 70 - i * 6];
+  const DRONES = [
+    { id: 'D1', role: 'Door B', anchorAt: T.anchors, anchorName: 'Hall west',
+      keys: [station(0), [18, -6.3, FLY, 12.5], ...at(FLY, [[20.5, -6.3, 8], [23, -6, 3.5], [25, -6.5, -1], [27, -8.5, -4.5], [30, -10, -7.5], [33, -8, -3], [37, -5, 3], [42, -6.3, 6]]), [46, -6, 3.3, 2]],
+      scans: [[19, 44, 6.6, 'int']] },
+    { id: 'D2', role: 'Door A', anchorAt: T.anchors, anchorName: 'Hall south-east',
+      keys: [station(1), [18, 15, FLY, -5], ...at(FLY, [[20.5, 11.4, -5], [23, 8.5, -2.5], [26, 7, 2.5], [29, 6, 6.6], [33, 6.5, 2], [37, 5, -2], [40.5, 6.5, -5.5], [43, 8.6, -8.2], [47, 8.2, -8]]), [51, 6, 3.3, 1.5]],
+      scans: [[19.5, 48, 6.6, 'int']] },
+    { id: 'D3', role: 'Roof light', anchorAt: T.anchors, anchorName: 'Hall centre',
+      keys: [station(2), [18, 1, 14, -1], [22, 1, FLY, -1], ...at(FLY, [[25, -2, -6], [28, 2, -9], [31, 4, -5], [34, 0, 0], [38, -2, 2.5], [42, 1, -2]]), [46, 0, 3.3, 0]],
+      scans: [[21, 44, 6.6, 'int']] },
+    { id: 'D4', role: 'North window', anchorAt: null, patrolFrom: 52, rescan: [T.rescan, T.rescan + 7],
+      keys: [station(3), [18, 0, FLY + 1, -16], ...at(FLY, [[21, 0, -10.6], [24, -5, -9.8], [27, 0, -10.2], [31, 5, -10], [35, 9.5, -10.4], [39, 10.4, -7], [44, 7, -6], [52, 4, -3], [58, 7, -3], [T.rescan - 1, 9.8, -5], [T.rescan + 8, 9.8, -5], [78, 6.5, -8.5], [T.collapse + 3, 6.5, -8.5], [104, 0, -4], [TOTAL, 0, -4]])],
+      scans: [[20, TOTAL, 6.2, 'int']] },
+  ];
+  const f1 = at(0, [[70, -12, 13.5], [73, -6.3, 11], [74, -6.3, 9], [76, -6, 5], [78, -6, 2], [80.5, -2, 0.5], [83, 3, -1.5], [85.5, 4, -7], [88, 8.6, -8.3], [T.reach + 2, 8.6, -8.3],
+    [94, 4, -7], [96.5, 3, -1.5], [99, -2, 0.5], [101.5, -6, 2], [104.5, -6.3, 7.5], [107, -6.3, 11.5], [T.out + 2, -10.5, 14]]);
+  const f2 = f1.map(([t, x, y, z]) => [t + 1.1, x + 0.4, y, z + 0.9]);
+  const f3 = at(0, [[71, -12.6, 14], [74.5, -6.9, 11], [75.5, -6.9, 9], [77.5, -6.8, 6], [80, -6.8, 1], [83, -7.6, -3.2], [102, -7.6, -3.2], [105, -6.8, 1], [108, -6.9, 9], [110.5, -9, 12.5]]);
+  return {
+    ...base,
+    key: 'rescue', label: 'Hall rescue', colors: BEAM_COLORS, beams: true, lead: 'F1',
+    TOTAL, T, DRONES,
+    CREW: [
+      { id: 'F1', role: 'Rescue team', keys: f1, air0: 300, airRate: 2.4 },
+      { id: 'F2', role: 'Rescue team', keys: f2, air0: 300, airRate: 2.6 },
+      { id: 'F3', role: 'Attack team', keys: f3, air0: 300, airRate: 2.9 },
+    ],
+    ENGINE: { id: 'E1', role: 'Engine 1', keys: [[58, -90, 0, 26], [T.engineArrives, -15, 0, 15.5]] },
+    ENGINE_ARRIVAL_CLOCK: 470,
+    PHASES: rescuePhases({
+      call: 'Night. This hall is burning. One call, one address, and nobody knows what is inside.',
+      enter: 'Both doors, a window, the roof light. Each drone takes a different way in and scans in its own colour.',
+    }, [
+      ['call', 0, 7, 0, 20, { p: [27, 30, 35], t: [0, 1.5, 0], orbit: 0.3 }],
+      ['launch', 7, 18, 20, 150, { p: [34, 30, 46], t: [-5, 4, 4] }],
+      ['enter', 18, 24, 150, 190, { p: [20, 34, 34], t: [0, 1, -1] }],
+      ['map', 24, 42, 190, 290, { p: [22, 36, 30], t: [0, 0.5, -1], orbit: 0.35 }],
+      ['found', 42, 50, 290, 340, { p: [30, 24, 8], t: [6, 0.5, -5] }],
+      ['tablet', 50, 60, 340, 400, { p: [-30, 24, 34], t: [-3, 1, 1] }],
+      ['rescan', 60, 70, 400, 480, { p: [28, 26, 12], t: [5, 0.5, -4] }],
+      ['in', 70, 92, 480, 640, { p: [-20, 30, 30], t: [0, 0.5, -1], }, { select: 'F1' }],
+      ['collapse', 92, 100, 640, 700, { p: [26, 30, 16], t: [4, 0.5, -4] }],
+      ['out', 100, TOTAL, 700, 780, { p: [-24, 26, 34], t: [-3, 1, 2], orbit: 0.3 }],
+    ]),
+    HAZARDS: [
+      { id: 'fire', kind: 'heat', level: 0, box: [-12, -6.6, -11.7, -6], t: T.heatSeen, label: 'Fire' },
+      { id: 'gas', kind: 'gas', level: 0, box: [3.8, 8.1, 4.6, 8.8], t: T.gasSeen, label: 'Gas cylinders' },
+      { id: 'collapse', kind: 'collapse', level: 0, box: [9.3, 11.9, -6.6, -3.5], t: T.rescan, label: 'Ceiling shifted', t2: T.collapse, label2: 'Collapsed' },
+    ],
+    PERSON: { p: [9.4, 0, -9], t: T.personSeen, rescued: T.reach, carriedBy: 'F1', label: 'Person, alive' },
+    ENTRANCES: base.ENTRANCES.map((e) => ({ ...e, t: 20.5 })),
+    BRIEFING: [
+      { t: T.heatSeen, text: 'Fire in the north-west corner', src: 'D1 thermal', tone: 'heat' },
+      { t: T.gasSeen, text: 'Gas cylinders in the south-east bay', src: 'D2 camera', tone: 'gas' },
+      { t: T.personSeen, text: 'One person alive, east side', src: 'D2 thermal + radar', tone: 'fix' },
+      { t: T.rescan, text: 'Exit A: ceiling shifted, avoid', src: 'D4 re-scan', tone: 'heat' },
+    ],
+    PLAN: { from: T.route, until: T.reach },
+    GUIDE: { ids: ['F1'], from: T.reach },
+    WATCH_BRIEF: 'Follow the line.',
+    EVENTS: rescueEvents(T, 'F1 and F2', 'the passage to exit A'),
+    STATS: (clock) => [
+      [fmtClock(470 - clock(T.route)), 'minutes of map before the engine arrived'],
+      ['0', 'maps merged'],
+      [`${Math.round(T.collapseClock - T.rescanClock)} s`, 'of warning before the passage fell'],
+    ],
+    GRAPH: {
+      ...base.GRAPH,
+      penalty: (id, t) => (t >= T.heatSeen && id === 'FIRE' ? 200 : 0) + (t >= T.heatSeen && (id === 'N1' || id === 'W') ? 14 : 0) + (t >= T.gasSeen && id === 'SEr' ? 80 : 0),
+      blocked: (e, t) => t >= T.rescan && (e.a === 'E2' || e.b === 'E2'),
+    },
+  };
+}
+
 // ---------- selection ----------
 const hash = typeof location !== 'undefined' ? location.hash : '';
-export const SCENE = hash.includes('concept') ? concept() : hall();
+export const SCENES = [['concept', 'Concept building'], ['hall', 'This hall'], ['mall', 'Mall rescue'], ['rescue', 'Hall rescue']];
+export const SCENE = hash.includes('concept') ? concept() : hash.includes('mall') ? mall() : hash.includes('rescue') ? rescue() : hall();
+export const DRONE_COLORS = SCENE.colors || DEFAULT_COLORS;
 export const {
   B, TOTAL, T, PHASES, DRONES, CREW, ENGINE, HAZARDS, PERSON, ENTRANCES, BRIEFING, GRAPH, EVENTS,
   ENGINE_ARRIVAL_CLOCK, FIRE_POS, COLLAPSE_BOX, INT_BAND, WATCH_BRIEF, INTRO_CAM,

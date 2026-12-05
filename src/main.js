@@ -4,7 +4,7 @@ import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
-import { SCENE, PHASES, TOTAL, T, BRIEFING, EVENTS, WATCH_BRIEF, INTRO_CAM, ENGINE_ARRIVAL_CLOCK, phaseAt, clockAt, fmtClock } from './scenario.js';
+import { SCENE, SCENES, PHASES, TOTAL, T, BRIEFING, EVENTS, WATCH_BRIEF, INTRO_CAM, ENGINE_ARRIVAL_CLOCK, phaseAt, clockAt, fmtClock } from './scenario.js';
 import { createSite, loadSiteModel, sampleMeshes, sampleInterior, look } from './site.js';
 import { buildCloud, stamp } from './cloud.js';
 import { createActors } from './actors.js';
@@ -16,6 +16,8 @@ const canvas = $('gl');
 const smooth = (a, b, x) => { const k = Math.min(1, Math.max(0, (x - a) / (b - a))); return k * k * (3 - 2 * k); };
 const ease = (cur, goal, dt, rate) => cur + (goal - cur) * (1 - Math.exp(-dt * rate));
 const isScan = SCENE.site.kind === 'scan';
+const LEAD = SCENE.lead || 'F3';
+const FILM = !!SCENE.beams;
 const N = INTRO.length;
 
 // ---------- renderer ----------
@@ -66,7 +68,7 @@ if (isScan) {
 }
 
 // ---------- state ----------
-const state = { ch: 0, t: 0, playing: false, phase: -1, selected: 'F3', localMaps: false, drift: 0, xray: 0, xrayGoal: 0, cut: 2, gain: 0.3, reveal: 1, storyT0: null, ox: 0, oy: 0 };
+const state = { ch: 0, t: 0, playing: false, phase: -1, selected: LEAD, localMaps: false, drift: 0, xray: 0, xrayGoal: 0, cut: 2, gain: 0.3, reveal: 1, storyT0: null, ox: 0, oy: 0 };
 const inIntro = () => state.ch < N;
 actors.selected = state.selected;
 
@@ -244,25 +246,31 @@ const briefEls = BRIEFING.map((b) => {
   const li = el('li', '', `<i></i><span>${b.text}</span><small>${b.src}</small>`); li.dataset.tone = b.tone; li.hidden = true;
   $('brief-list').appendChild(li); return li;
 });
-const mapReady = clockAt(PHASES.find((p) => p.id === 'briefing').t0);
-$('replay-list').innerHTML = [
+const mapReady = clockAt((PHASES.find((p) => p.id === 'briefing') || PHASES[0]).t0);
+$('replay-list').innerHTML = (SCENE.STATS ? SCENE.STATS(clockAt) : [
   [fmtClock(ENGINE_ARRIVAL_CLOCK - mapReady), 'minutes of map before the engine arrived'],
   ['0', 'maps merged'],
   [`${Math.round(clockAt(T.f3Out) - clockAt(T.mayday))} s`, 'from Mayday to outside'],
-].map(([b, s]) => `<li><b>${b}</b><span>${s}</span></li>`).join('');
+]).map(([b, s]) => `<li><b>${b}</b><span>${s}</span></li>`).join('');
 $('assume-list').innerHTML = ASSUMPTIONS.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join('');
 $('source-list').innerHTML = SOURCES.map(([k, u]) => `<li><a href="${u}" target="_blank" rel="noopener">${k}</a></li>`).join('');
 $('open-assume').addEventListener('click', () => { $('assume').hidden = false; $('close-assume').focus(); });
 $('close-assume').addEventListener('click', () => { $('assume').hidden = true; });
 $('assume').addEventListener('click', (e) => { if (e.target === $('assume')) $('assume').hidden = true; });
-$('scene-switch').textContent = isScan ? 'Scene: concept building' : 'Scene: this hall';
-$('scene-switch').addEventListener('click', () => {
-  try { sessionStorage.setItem('lotse-ch', String(Math.max(state.ch, N))); } catch { /* storage not available */ }
-  location.hash = isScan ? 'concept' : 'hall';
-  location.reload();
+SCENES.forEach(([key, name], i) => {
+  const b = el('button', key === SCENE.key ? 'is-on' : '', `<b>${i + 1}</b><span>${name}</span>`); b.type = 'button'; b.title = name;
+  b.setAttribute('aria-pressed', key === SCENE.key);
+  b.addEventListener('click', () => {
+    if (key === SCENE.key) return;
+    try { sessionStorage.setItem('lotse-ch', String(Math.max(state.ch, N))); } catch { /* storage not available */ }
+    location.hash = key;
+    location.reload();
+  });
+  $('scenes').appendChild(b);
 });
+document.body.classList.toggle('is-film', FILM);
 
-const watchId = () => (actors.byId[state.selected]?.kind === 'crew' ? state.selected : 'F3');
+const watchId = () => (actors.byId[state.selected]?.kind === 'crew' ? state.selected : LEAD);
 $('mayday').addEventListener('click', () => {
   const id = watchId();
   if (id === 'F3' && state.t >= T.mayday && state.t < T.f3Out) return;
@@ -282,12 +290,12 @@ window.addEventListener('keydown', (e) => {
   } else if (k === 'ArrowRight' || k === 'PageDown') { e.preventDefault(); step(1); }
   else if (k === 'ArrowLeft' || k === 'PageUp') { e.preventDefault(); step(-1); }
   else if (k.toLowerCase() === 'd') setLocal(!state.localMaps);
-  else if (k.toLowerCase() === 'm' && !inIntro() && !$('mayday').disabled) $('mayday').click();
+  else if (k.toLowerCase() === 'm' && !FILM && !inIntro() && !$('mayday').disabled) $('mayday').click();
 });
 
 // ---------- per-frame UI ----------
 function showBanner(text, tone) { const b = $('banner'); b.hidden = !text; if (text) { b.textContent = text; b.dataset.tone = tone; } }
-const AUTO_SELECT = { anchors: 'D1', entry: 'F3', mayday: 'F3' };
+const AUTO_SELECT = { anchors: 'D1', entry: LEAD, mayday: LEAD };
 let uiClock = 0, segBox = null;
 function refreshUI(force) {
   if (inIntro()) {
@@ -310,7 +318,8 @@ function refreshUI(force) {
     [...segs.children].forEach((b, i) => b.classList.toggle('is-now', i === pi));
     document.querySelectorAll('[data-panel]').forEach((p) => { p.hidden = p.dataset.panel !== ph.panel; });
     state.xrayGoal = ph.xray ?? 0; state.cut = actors.cut = ph.cut ?? 2;
-    if (AUTO_SELECT[ph.id]) { state.selected = actors.selected = AUTO_SELECT[ph.id]; }
+    const pick = ph.select || AUTO_SELECT[ph.id];
+    if (pick) { state.selected = actors.selected = pick; }
     if (ph.panel !== 'map' && state.localMaps) setLocal(false);
     goCam(ph.cam);
     segBox = null;
@@ -329,9 +338,9 @@ function refreshUI(force) {
   if (ph.panel === 'map') {
     const local = state.localMaps;
     $('panel').classList.toggle('is-drift', local);
-    $('cov').textContent = local ? '6' : cloud ? Math.round(cloud.countAt(t) / cloud.total * 100) : 0;
+    $('cov').textContent = local ? String(SCENE.DRONES.length) : cloud ? Math.round(cloud.countAt(t) / cloud.total * 100) : 0;
     $('cov').nextElementSibling.hidden = local;
-    $('cov-cap').textContent = local ? 'separate maps that do not line up' : `of the ${isScan ? 'hall' : 'building'} in one shared map`;
+    $('cov-cap').textContent = local ? 'separate maps that do not line up' : `of the ${isScan ? 'hall' : SCENE.key === 'mall' ? 'mall' : 'building'} in one shared map`;
     $('mode-note').textContent = local
       ? 'Without a trusted position every drone drifts a little more each second. Their measurements cannot be written into one map.'
       : 'Every measurement carries a trusted position, so it is written straight into the map. Nothing to merge.';
@@ -341,10 +350,13 @@ function refreshUI(force) {
     BRIEFING.forEach((b, i) => { briefEls[i].hidden = t < b.t; });
     const eta = ENGINE_ARRIVAL_CLOCK - clockAt(t);
     $('brief-eta').textContent = eta > 0 ? `arrives in ${fmtClock(eta)}` : 'on scene';
+    const plan = actors.plan, br = $('brief-route');
+    br.hidden = !plan;
+    if (plan) { br.querySelector('b').textContent = `Entrance ${plan.exit} · ${Math.round(plan.length)} m`; br.classList.toggle('is-new', t >= T.rescan && t < T.rescan + 8); br.querySelector('span').textContent = t >= T.rescan ? 'Route in and out, recalculated' : 'Route in and out'; }
   }
 
   if (ph.panel === 'fix') {
-    const su = actors.byId[state.selected] || actors.byId.F3, f = su.state.fix;
+    const su = actors.byId[state.selected] || actors.byId[LEAD], f = su.state.fix;
     const live = t >= su.keys[0][0] && !su.state.onEngine;
     $('fix-title').textContent = `Position of ${su.id}${su.state.anchored ? ', parked as anchor' : ''}`;
     if (f && live) {
@@ -372,7 +384,7 @@ function refreshUI(force) {
     w.classList.toggle('is-brief', !inside);
     w.classList.toggle('is-gas', !!ws.gas && !ws.mayday);
     w.classList.toggle('is-mayday', !!ws.mayday);
-    $('w-top').textContent = ws.mayday ? `${wu.id} MAYDAY` : `${wu.id} WATCH`;
+    $('w-top').textContent = ws.mayday ? `${wu.id} MAYDAY` : `${wu.id} ${FILM ? 'VISOR' : 'WATCH'}`;
     if (!inside) {
       $('w-main').textContent = ws.out ? 'Out. Safe.' : WATCH_BRIEF; $('w-sub').textContent = '';
     } else {
@@ -423,8 +435,8 @@ function frame(now) {
   if (cloud) {
     const u = cloud.mat.uniforms, showMap = !introNow || c.kind === 'idea';
     cloud.points.visible = showMap;
-    u.uTime.value = introNow ? T.collapse - 0.5 : t; u.uDrift.value = state.drift;
-    u.uShellFade.value = introNow ? 0 : state.xray; u.uCutY.value = state.cut >= 2 ? 99 : (state.cut + 1) * 4 - 0.4;
+    u.uTime.value = introNow ? Math.min(T.collapse, T.rescan) - 0.5 : t; u.uDrift.value = state.drift;
+    u.uShellFade.value = introNow ? 0 : state.xray; u.uCutY.value = state.cut >= 2 ? 99 : (state.cut + 1) * SCENE.B.floorH - 0.4;
     u.uScale.value = canvas.clientHeight * renderer.getPixelRatio() / (2 * Math.tan(camera.fov * Math.PI / 360));
   }
   // Keep the building clear of the text: shifted right behind the intro, up during the demo.

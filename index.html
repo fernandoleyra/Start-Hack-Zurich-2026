@@ -18,7 +18,7 @@
   <header class="top">
     <div class="brand"><b>LOTSE</b><span>Team Basil</span></div>
     <nav class="top-r">
-      <button type="button" id="scene-switch"></button>
+      <div id="scenes" role="group" aria-label="Scene"></div>
       <button type="button" id="open-assume">Assumptions</button>
     </nav>
   </header>
@@ -48,6 +48,7 @@
     <div data-panel="brief" hidden>
       <p class="kick">On the engine tablet <span class="mono" id="brief-eta"></span></p>
       <ul id="brief-list"></ul>
+      <p id="brief-route" hidden><i></i><b></b><span></span></p>
     </div>
     <div data-panel="fix" hidden>
       <p class="kick" id="fix-title"></p>

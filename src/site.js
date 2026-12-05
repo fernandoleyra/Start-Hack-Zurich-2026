@@ -82,9 +82,67 @@ function placeholderShell() {
   return g;
 }
 
+// ---------- mall shell: glazed front, open garage, skylight, east wing down ----------
+function mallTexture() {
+  const c = document.createElement('canvas'); c.width = 1024; c.height = 512;
+  const g = c.getContext('2d');
+  g.fillStyle = '#8f8a80'; g.fillRect(0, 0, 1024, 512);
+  const r = rng(9);
+  for (let i = 0; i < 700; i++) { g.fillStyle = `rgba(40,40,44,${0.04 + r() * 0.07})`; g.fillRect(r() * 1024, r() * 512, 6 + r() * 70, 2 + r() * 12); }
+  g.fillStyle = '#5f5a52'; g.fillRect(0, 0, 1024, 22);
+  for (let col = 0; col < 13; col++) {
+    const x = 10 + col * 78;
+    g.fillStyle = col > 7 && col < 11 ? '#d9772e' : '#35566b'; g.fillRect(x, 40, 62, 120);   // level 2 glazing
+    g.fillStyle = col > 6 && col < 12 ? '#f08a34' : '#3d647c'; g.fillRect(x, 200, 62, 124);  // level 1 glazing, fire behind
+    g.fillStyle = '#15171a'; g.fillRect(x - 4, 366, 70, 120);                               // open garage bays
+  }
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
+  return t;
+}
+function mallShell() {
+  const g = new THREE.Group();
+  const H = B.floors * B.floorH, X1 = 18; // the building stands from -hx to X1; beyond that it has fallen
+  const tex = mallTexture();
+  const wall = desaturate(new THREE.MeshStandardMaterial({ map: tex, roughness: 0.9, side: THREE.DoubleSide }));
+  const roof = desaturate(new THREE.MeshStandardMaterial({ color: '#77726a', roughness: 1, side: THREE.DoubleSide }));
+  const plane = (w, h, x, y, z, ry, mat = wall, rx = 0) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), mat); m.position.set(x, y, z); m.rotation.set(rx, ry, 0); g.add(m); return m; };
+  const W = X1 + B.hx, cx = (X1 - B.hx) / 2;
+  plane(W, H, cx, H / 2, B.hz, 0); plane(W, H, cx, H / 2, -B.hz, Math.PI);
+  plane(B.hz * 2, H, -B.hx, H / 2, 0, -Math.PI / 2);
+  // roof in four strips around the skylight over the atrium (x 0..8, z -3..3)
+  const top = (x0, x1, z0, z1) => plane(x1 - x0, z1 - z0, (x0 + x1) / 2, H, (z0 + z1) / 2, 0, roof, -Math.PI / 2);
+  top(-B.hx, 0, -B.hz, B.hz); top(8, X1, -B.hz, B.hz); top(0, 8, -B.hz, -3); top(0, 8, 3, B.hz);
+  // the fallen east wing: slabs and rubble
+  const r = rng(21);
+  for (let i = 0; i < 46; i++) {
+    const w = 1.5 + r() * 6, d = 1.5 + r() * 5, h = 0.3 + r() * 1.2;
+    const x = X1 + r() * 9, z = -B.hz + r() * B.hz * 2, y = r() * r() * (H * 0.75) * Math.max(0, 1 - (x - X1) / 9);
+    const box = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), roof);
+    box.position.set(x, h / 2 + y, z); box.rotation.set((r() - 0.5) * 1.1, r() * 3, (r() - 0.5) * 1.1); g.add(box);
+  }
+  return g;
+}
+
 // ---------- schematic interior ----------
 export function interiorRects() {
   const walls = [], floors = [];
+  if (SCENE.site.kind === 'mall') {
+    // Level 0 is the parking garage; levels 1 and 2 are shops along a central concourse.
+    for (let l = 0; l < B.floors; l++) {
+      const y0 = l * B.floorH, y1 = y0 + 3.4;
+      floors.push({ y: y0 + 0.03, x0: -B.hx, x1: 18, z0: -B.hz, z1: B.hz, l });
+      if (l === 0) {
+        for (const x of [-16, -8, 0, 8, 16]) for (const z of [-8, 8]) walls.push({ x0: x - 0.4, z0: z, x1: x + 0.4, z1: z, y0, y1, l });
+      } else {
+        for (const z of [-3, 3]) { walls.push({ x0: -B.hx + 8, z0: z, x1: 0, z1: z, y0, y1, l }); walls.push({ x0: 8, z0: z, x1: 18, z1: z, y0, y1, l }); }
+        for (const x of [-16, -8, 0, 8, 16]) { walls.push({ x0: x, z0: -B.hz, x1: x, z1: -3, y0, y1, l }); walls.push({ x0: x, z0: 3, x1: x, z1: B.hz, y0, y1, l }); }
+      }
+      walls.push({ x0: -B.hx, z0: 7, x1: -20, z1: 7, y0, y1: y0 + B.floorH, l }); // west stair core
+      walls.push({ x0: -20, z0: 2, x1: -20, z1: 7, y0, y1: y0 + B.floorH, l });
+    }
+    return { walls, floors };
+  }
   if (SCENE.site.kind !== 'concept') return { walls, floors };
   for (let l = 0; l < B.floors; l++) {
     const y0 = l * B.floorH, y1 = y0 + 3.3;
@@ -141,7 +199,17 @@ function buildGround() {
   ground.rotation.x = -Math.PI / 2; ground.position.y = -0.02; g.add(ground);
   const grid = new THREE.GridHelper(400, 100, 0x3a3f45, 0x2a2e33);
   grid.material.transparent = true; grid.material.opacity = 0.55; grid.position.y = 0.01; g.add(grid);
-  if (SCENE.site.kind !== 'concept') return g;
+  if (SCENE.site.kind === 'scan') return g;
+  if (SCENE.site.hub) {
+    // the drone hub on a rooftop down the road
+    const [hx, hh, hz] = SCENE.site.hub;
+    const m = desaturate(new THREE.MeshStandardMaterial({ color: '#6d665c', roughness: 1 }));
+    const blk = new THREE.Mesh(new THREE.BoxGeometry(22, hh, 18), m); blk.position.set(hx, hh / 2, hz); g.add(blk);
+    const pad = new THREE.Mesh(new THREE.RingGeometry(3.2, 3.6, 48), new THREE.MeshBasicMaterial({ color: '#62d6ea', side: THREE.DoubleSide }));
+    pad.rotation.x = -Math.PI / 2; pad.position.set(hx, hh + 0.05, hz); g.add(pad);
+    const dot = new THREE.Mesh(new THREE.CircleGeometry(1, 32), new THREE.MeshBasicMaterial({ color: '#62d6ea', side: THREE.DoubleSide }));
+    dot.rotation.x = -Math.PI / 2; dot.position.set(hx, hh + 0.05, hz); g.add(dot);
+  }
   const road = new THREE.Mesh(new THREE.PlaneGeometry(520, 7.5), new THREE.MeshStandardMaterial({ color: '#2d3136', roughness: 1 }));
   road.rotation.x = -Math.PI / 2; road.position.set(-60, 0.02, 27); g.add(road);
   const dashGeo = new THREE.PlaneGeometry(2.4, 0.16), dashMat = new THREE.MeshBasicMaterial({ color: '#5b6067' });
@@ -157,7 +225,7 @@ function buildGround() {
     const w = 10 + r() * 22, d = 9 + r() * 16, h = 4 + r() * 13;
     const x = -300 + r() * 420, side = r() > 0.5 ? 1 : -1;
     const z = 27 + side * (11 + d / 2 + r() * 34);
-    if (x > -175 && x < 80) continue; // keep the view from the road to the site clear
+    if (x > (SCENE.site.hub ? -270 : -175) && x < 80) continue; // keep the view from the road to the site clear
     blocks.push([x, z, w, d, h]);
   }
   for (const [x, z, w, d, h] of [[-62, -22, 26, 18, 9], [62, -6, 18, 28, 7], [-12, -52, 44, 16, 11], [58, -50, 22, 20, 14], ...blocks]) {
@@ -248,6 +316,7 @@ export function createSite(scene) {
     for (const m of site.shellMats) { m.opacity = op; m.depthWrite = op > 0.96; }
   };
   if (SCENE.site.kind === 'concept') site.setShell(placeholderShell(), true);
+  else if (SCENE.site.kind === 'mall') site.setShell(mallShell(), true);
   else site.setShell(new THREE.Group(), false);
   return site;
 }

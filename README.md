@@ -26,10 +26,14 @@ npm run build
 1. **Intro** (five chapters): story, team, problem, opportunity, idea.
 2. **Demo** (the mission on a timeline): alarm, launch, one map, briefing, anchors, entry, Mayday, replay.
 
-Two scenes, chosen by the URL hash or the "Scene" link at the top right:
+Four scenes, chosen with the 1 to 4 picker at the top right or the URL hash:
 
-- `#hall` (default): the photogrammetry scan of the hackathon hall, desaturated. It stays dark until a drone has seen it.
-- `#concept`: the first version, a schematic three-level building.
+1. `#concept`: the first version, a schematic three-level building.
+2. `#hall` (default): the photogrammetry scan of the hackathon hall, desaturated. It stays dark until a drone has seen it.
+3. `#mall`: the rescue story. Night, a burning mall with one wing down, four drones with one scan colour each,
+   one shared map, a person found, a green route on the tablet, a re-scan that flags a corridor before it falls,
+   the crew guided on their visor, the survivor carried out.
+4. `#rescue`: the same rescue story inside the scanned hall.
 
 Keys: `←` `→` previous / next chapter, `Space` play / pause (starts the 20 s timer on the story
 chapter), `D` drift comparison, `M` Mayday. Drag the timeline to scrub. Click a drone or
