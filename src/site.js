@@ -6,22 +6,31 @@ import { DRACOLoader } from 'three/examples/jsm/loaders/DRACOLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { OBJLoader } from 'three/examples/jsm/loaders/OBJLoader.js';
 import { PLYLoader } from 'three/examples/jsm/loaders/PLYLoader.js';
-import { B } from './scenario.js';
+import { B, SCENE } from './scenario.js';
 
 // Shared uniforms: one saturation knob for everything that belongs to "the world".
-export const look = { uSaturation: { value: 0.06 }, uGain: { value: 0.8 } };
+export const look = { uSaturation: { value: 0.06 }, uGain: { value: 0.8 }, uTime: { value: 0 }, uRevealAll: { value: 1 }, uDim: { value: 1 } };
 
-export function desaturate(mat) {
+// reveal = true: the surface stays dark until a drone has observed it (per-vertex
+// attribute aReveal, in demo seconds), then lights up behind a bright scan front.
+export function desaturate(mat, reveal = false) {
   mat.onBeforeCompile = (sh) => {
-    sh.uniforms.uSaturation = look.uSaturation;
-    sh.uniforms.uGain = look.uGain;
+    Object.assign(sh.uniforms, { uSaturation: look.uSaturation, uGain: look.uGain, uTime: look.uTime, uRevealAll: look.uRevealAll, uDim: look.uDim });
+    if (reveal) {
+      sh.vertexShader = sh.vertexShader
+        .replace('void main() {', 'attribute float aReveal;\nvarying float vReveal;\nvoid main() {\n  vReveal = aReveal;');
+    }
     sh.fragmentShader = sh.fragmentShader
-      .replace('void main() {', 'uniform float uSaturation;\nuniform float uGain;\nvoid main() {')
+      .replace('void main() {', `uniform float uSaturation, uGain, uTime, uRevealAll, uDim;\n${reveal ? 'varying float vReveal;' : ''}\nvoid main() {`)
       .replace('#include <dithering_fragment>', `#include <dithering_fragment>
         float siteLuma = dot(gl_FragColor.rgb, vec3(0.2126, 0.7152, 0.0722));
-        gl_FragColor.rgb = mix(vec3(siteLuma), gl_FragColor.rgb, uSaturation) * uGain;`);
+        gl_FragColor.rgb = mix(vec3(siteLuma), gl_FragColor.rgb, uSaturation) * uGain;
+        ${reveal ? `float age = uTime - vReveal;
+        float known = max(smoothstep(0.0, 1.0, age), uRevealAll);
+        float front = (1.0 - uRevealAll) * smoothstep(0.0, 0.12, age) * (1.0 - smoothstep(0.12, 1.5, age));
+        gl_FragColor.rgb = mix(gl_FragColor.rgb * 0.1, gl_FragColor.rgb * uDim, known) + vec3(0.22, 0.72, 0.85) * front * 0.55;` : ''}`);
   };
-  mat.customProgramCacheKey = () => 'site-desat';
+  mat.customProgramCacheKey = () => `site-desat-${reveal}`;
   return mat;
 }
 
@@ -76,6 +85,7 @@ function placeholderShell() {
 // ---------- schematic interior ----------
 export function interiorRects() {
   const walls = [], floors = [];
+  if (SCENE.site.kind !== 'concept') return { walls, floors };
   for (let l = 0; l < B.floors; l++) {
     const y0 = l * B.floorH, y1 = y0 + 3.3;
     floors.push({ y: y0 + 0.03, x0: -B.hx, x1: B.hx, z0: -B.hz, z1: B.hz, l });
@@ -131,6 +141,7 @@ function buildGround() {
   ground.rotation.x = -Math.PI / 2; ground.position.y = -0.02; g.add(ground);
   const grid = new THREE.GridHelper(400, 100, 0x3a3f45, 0x2a2e33);
   grid.material.transparent = true; grid.material.opacity = 0.55; grid.position.y = 0.01; g.add(grid);
+  if (SCENE.site.kind !== 'concept') return g;
   const road = new THREE.Mesh(new THREE.PlaneGeometry(520, 7.5), new THREE.MeshStandardMaterial({ color: '#2d3136', roughness: 1 }));
   road.rotation.x = -Math.PI / 2; road.position.set(-60, 0.02, 27); g.add(road);
   const dashGeo = new THREE.PlaneGeometry(2.4, 0.16), dashMat = new THREE.MeshBasicMaterial({ color: '#5b6067' });
@@ -146,7 +157,7 @@ function buildGround() {
     const w = 10 + r() * 22, d = 9 + r() * 16, h = 4 + r() * 13;
     const x = -300 + r() * 420, side = r() > 0.5 ? 1 : -1;
     const z = 27 + side * (11 + d / 2 + r() * 34);
-    if (side < 0 && x > -170 && x < 80) continue; // keep the view from the road to the site clear
+    if (x > -175 && x < 80) continue; // keep the view from the road to the site clear
     blocks.push([x, z, w, d, h]);
   }
   for (const [x, z, w, d, h] of [[-62, -22, 26, 18, 9], [62, -6, 18, 28, 7], [-12, -52, 44, 16, 11], [58, -50, 22, 20, 14], ...blocks]) {
@@ -157,7 +168,7 @@ function buildGround() {
 }
 
 // ---------- surface sampling (works for any mesh, placeholder or photogrammetry) ----------
-export function sampleMeshes(root, count, lift = 0.07) {
+export function sampleMeshes(root, count, lift = 0.07, keep = null) {
   root.updateMatrixWorld(true);
   const tris = []; let total = 0;
   const a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3(), ab = new THREE.Vector3(), ac = new THREE.Vector3();
@@ -180,6 +191,7 @@ export function sampleMeshes(root, count, lift = 0.07) {
   const out = new Float32Array(count * 3);
   if (!tris.length) return out.subarray(0, 0);
   const nT = tris.length / 10, r = rng(101);
+  let tries = 0;
   for (let k = 0; k < count; k++) {
     const target = r() * total; let lo = 0, hi = nT - 1;
     while (lo < hi) { const m = (lo + hi) >> 1; if (tris[m * 10 + 9] < target) lo = m + 1; else hi = m; }
@@ -187,6 +199,7 @@ export function sampleMeshes(root, count, lift = 0.07) {
     a.set(tris[o], tris[o + 1], tris[o + 2]); b.set(tris[o + 3], tris[o + 4], tris[o + 5]); c.set(tris[o + 6], tris[o + 7], tris[o + 8]);
     ab.subVectors(b, a); ac.subVectors(c, a);
     const nrm = new THREE.Vector3().crossVectors(ab, ac).normalize();
+    if (keep && !keep(nrm) && (k--, ++tries < count * 6)) continue;
     out[k * 3] = a.x + ab.x * u + ac.x * v + nrm.x * lift;
     out[k * 3 + 1] = a.y + ab.y * u + ac.y * v + nrm.y * lift;
     out[k * 3 + 2] = a.z + ab.z * u + ac.z * v + nrm.z * lift;
@@ -199,6 +212,7 @@ export function sampleInterior(count) {
   const items = []; let total = 0;
   for (const w of walls) { const area = Math.hypot(w.x1 - w.x0, w.z1 - w.z0) * (w.y1 - w.y0); total += area; items.push({ w, total }); }
   for (const f of floors) { const area = (f.x1 - f.x0) * (f.z1 - f.z0) * 0.3; total += area; items.push({ f, total }); }
+  if (!items.length) return new Float32Array(0);
   const out = new Float32Array(count * 3), r = rng(55);
   for (let k = 0; k < count; k++) {
     const target = r() * total; const it = items.find((i) => i.total >= target) || items[items.length - 1];
@@ -222,7 +236,7 @@ export function createSite(scene) {
     obj.traverse((o) => {
       if (!o.material) return;
       for (const m of Array.isArray(o.material) ? o.material : [o.material]) {
-        if (!site.shellMats.includes(m)) { m.transparent = true; site.shellMats.push(m); }
+        if (!site.shellMats.includes(m)) { m.transparent = placeholder; site.shellMats.push(m); }
       }
       o.renderOrder = 1;
     });
@@ -230,9 +244,11 @@ export function createSite(scene) {
   };
   // 1 = solid, lower = see-through so the interior reads.
   site.setShellOpacity = (op) => {
+    if (!site.isPlaceholder) return;
     for (const m of site.shellMats) { m.opacity = op; m.depthWrite = op > 0.96; }
   };
-  site.setShell(placeholderShell(), true);
+  if (SCENE.site.kind === 'concept') site.setShell(placeholderShell(), true);
+  else site.setShell(new THREE.Group(), false);
   return site;
 }
 
@@ -260,14 +276,16 @@ export async function loadSiteModel(url, name, opts = {}) {
     if (!o.material) return;
     const conv = (m) => {
       if (m.isPointsMaterial) return desaturate(m);
-      const nm = new THREE.MeshBasicMaterial({ map: m.map || null, color: m.map ? 0xffffff : (m.color || 0xbbbbbb), vertexColors: !!o.geometry.attributes.color, side: THREE.DoubleSide });
-      return desaturate(nm);
+      const nm = new THREE.MeshBasicMaterial({ map: m.map || null, color: m.map ? 0xffffff : (m.color || 0xbbbbbb), vertexColors: !!o.geometry.attributes.color, side: opts.dollhouse ? THREE.FrontSide : THREE.DoubleSide });
+      if (nm.map) nm.map.anisotropy = 8;
+      return desaturate(nm, !!opts.reveal);
     };
     o.material = Array.isArray(o.material) ? o.material.map(conv) : conv(o.material);
   });
 
-  // Put the model on the ground, centred on the origin.
   const wrap = new THREE.Group(); wrap.add(obj);
+  if (opts.raw) { wrap.updateMatrixWorld(true); wrap.userData.size = new THREE.Box3().setFromObject(wrap).getSize(new THREE.Vector3()); return wrap; }
+  // Put the model on the ground, centred on the origin.
   if (opts.zUp) obj.rotation.x = -Math.PI / 2;
   if (opts.rotateY) obj.rotation.y = opts.rotateY;
   wrap.updateMatrixWorld(true);

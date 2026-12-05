@@ -5,8 +5,8 @@ import { Line2 } from 'three/examples/jsm/lines/Line2.js';
 import { LineGeometry } from 'three/examples/jsm/lines/LineGeometry.js';
 import { LineMaterial } from 'three/examples/jsm/lines/LineMaterial.js';
 import {
-  B, T, TOTAL, DRONES, CREW, ENGINE, HAZARDS, PERSON, ENTRANCES, DRONE_COLORS,
-  posAt, fixAt, isInside, levelOf, anchorsAt, clockAt, ENGINE_ARRIVAL_CLOCK, fmtClock,
+  B, T, DRONES, CREW, ENGINE, HAZARDS, PERSON, ENTRANCES, DRONE_COLORS, FIRE_POS,
+  posAt, fixAt, isInside, anchorsAt, clockAt, ENGINE_ARRIVAL_CLOCK, fmtClock,
 } from './scenario.js';
 import { routeOut } from './egress.js';
 
@@ -70,7 +70,7 @@ export function createActors(scene, labelRoot, renderer) {
     const sweep = new THREE.Mesh(new THREE.SphereGeometry(1, 20, 12), new THREE.MeshBasicMaterial({ color: C.fix, transparent: true, opacity: 0.045, depthWrite: false, wireframe: true }));
     g.add(body, arms, halo, plumb, ring, sweep); g.renderOrder = 6; groups.units.add(g);
     units.push({ ...d, kind: 'drone', index: i, color: DRONE_COLORS[i], g, body, arms, halo, plumb, ring, sweep, p: [0, 0, 0],
-      lab: label('tag-drone', d.id), trail: trail(d.keys, C.fix, 1, 19.5, 0.3), enteredAt: null, state: {} });
+      lab: label('tag-drone', d.id), trail: trail(d.keys, C.fix, 1, d.keys[1][0] - 0.5, 0.3), enteredAt: null, state: {} });
   });
 
   CREW.forEach((c) => {
@@ -103,7 +103,8 @@ export function createActors(scene, labelRoot, renderer) {
   for (const u of units) u.lab.el.addEventListener('click', () => api.onSelect?.(u.id));
 
   // ----- hazards -----
-  const hz = HAZARDS.filter((h) => !h.quiet).map((h) => {
+  const gasBox = HAZARDS.find((h) => h.kind === 'gas');
+  const hz = HAZARDS.map((h) => {
     const [x0, x1, z0, z1] = h.box, y0 = h.level * B.floorH;
     const col = h.kind === 'heat' ? C.heat : h.kind === 'gas' ? C.gas : C.mayday;
     const geo = new THREE.BoxGeometry(x1 - x0, 3.3, z1 - z0);
@@ -114,8 +115,8 @@ export function createActors(scene, labelRoot, renderer) {
     const lab = label(`tag-haz tag-${h.kind}`, h.label); lab.p.set((x0 + x1) / 2, y0 + 3.6, (z0 + z1) / 2);
     return { ...h, g, fill, wire, lab };
   });
-  const fireGlow = sprite(C.heat, 16); fireGlow.position.set(-13, 6, 8); groups.hazards.add(fireGlow);
-  const fireLight = new THREE.PointLight(C.heat, 0, 60, 1.6); fireLight.position.set(-13, 6, 13.5); scene.add(fireLight);
+  const fireGlow = sprite(C.heat, 14); fireGlow.position.set(...FIRE_POS); groups.hazards.add(fireGlow);
+  const fireLight = new THREE.PointLight(C.heat, 0, 60, 1.6); fireLight.position.set(FIRE_POS[0], FIRE_POS[1], FIRE_POS[2] + (B.floors > 1 ? 5.5 : 0)); scene.add(fireLight);
 
   const person = new THREE.Group();
   {
@@ -125,13 +126,13 @@ export function createActors(scene, labelRoot, renderer) {
     r.rotation.x = -Math.PI / 2; r.position.y = 0.12;
     person.add(m, s, r); person.userData.ring = r; person.position.set(...PERSON.p); groups.hazards.add(person);
   }
-  const personLab = label('tag-haz tag-person', 'Person found'); personLab.p.set(PERSON.p[0], PERSON.p[1] + 2.6, PERSON.p[2]);
+  const personLab = label('tag-haz tag-person', 'Casualty'); personLab.p.set(PERSON.p[0], PERSON.p[1] + 2.6, PERSON.p[2]);
 
   const doors = ENTRANCES.map((e) => {
     const col = e.ok ? C.safe : C.heat;
-    const frame = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(e.id === 'A' ? 0.4 : 2.6, 2.6, e.id === 'A' ? 2.6 : 0.4)), new THREE.LineBasicMaterial({ color: col, transparent: true, opacity: 0.95, depthWrite: false }));
+    const frame = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(e.axis === 'x' ? 0.4 : 2.6, 2.6, e.axis === 'x' ? 2.6 : 0.4)), new THREE.LineBasicMaterial({ color: col, transparent: true, opacity: 0.95, depthWrite: false }));
     frame.position.set(e.p[0], 1.3, e.p[2]); frame.renderOrder = 5; groups.hazards.add(frame);
-    const lab = label(`tag-door ${e.ok ? 'tag-safe' : 'tag-heat'}`, `Entrance ${e.id}`); lab.p.set(e.p[0] * 1.12, 0.4, e.p[2] * 1.12);
+    const lab = label(`tag-door ${e.ok ? 'tag-safe' : 'tag-heat'}`, `Entrance ${e.id}`); lab.p.set(...e.lab);
     return { ...e, frame, lab };
   });
 
@@ -159,12 +160,15 @@ export function createActors(scene, labelRoot, renderer) {
   const v = new THREE.Vector3(), prev = [0, 0, 0];
   let routeClock = 0;
   const api = {
-    units, byId, groups, labels, manualMayday, onSelect: null, selected: null, showLabels: true, showRoutes: true, cut: 2,
+    units, byId, groups, labels, manualMayday, onSelect: null, selected: null, showLabels: true, showRoutes: true, showHazards: true, intro: false, cut: 2,
     maydayActive(id, t) {
       if (id === 'F3' && t >= T.mayday && t < T.f3Out) return true;
       return manualMayday.has(id);
     },
     update(t, realDt, wall) {
+      const show = !api.intro;
+      groups.units.visible = show; groups.hazards.visible = show && api.showHazards; groups.links.visible = show; groups.tracks.visible = show;
+      fireLight.visible = show;
       const anchors = anchorsAt(t);
       let nLinks = 0; const lp = linkGeo.attributes.position.array;
       const link = (a, b) => { if (nLinks >= MAX_LINKS) return; lp.set([a[0], a[1], a[2], b[0], b[1], b[2]], nLinks * 6); nLinks++; };
@@ -187,11 +191,10 @@ export function createActors(scene, labelRoot, renderer) {
           const inside = fix.inside;
           let status = 'At station';
           if (t >= T.launch) status = 'En route';
-          if (t >= 20) status = u.id === 'D5' ? 'Thermal overwatch' : 'Holding';
-          if (scan) status = scan[3] === 'ext' ? 'Scanning exterior' : u.id === 'D6' ? `Patrol, level ${fix.level}` : `Scanning level ${fix.level}`;
-          if (u.anchorAt != null && t >= 64 && !anchored && inside) status = 'Parking';
+          if (t >= u.keys[1][0]) status = u.idle || 'Holding';
+          if (scan) status = scan[3] === 'ext' ? 'Scanning exterior' : u.patrolFrom != null ? 'Patrol' : 'Scanning interior';
           if (anchored) status = `Anchor: ${u.anchorName}`;
-          if (u.id === 'D6' && t >= T.rescan && t < 122) status = 'Re-scan: corridor changed';
+          if (u.rescan && t >= u.rescan[0] && t < u.rescan[1]) status = 'Re-scan';
           u.state = { fix, status, anchored, scanning: !!scan };
           u.arms.rotation.z = wall * 9;
           u.ring.visible = anchored; u.ring.position.y = -0.5;
@@ -203,7 +206,7 @@ export function createActors(scene, labelRoot, renderer) {
           u.halo.scale.setScalar(sel ? 4.2 : anchored ? 3.4 : 2.6);
           const floorY = inside ? fix.level * B.floorH : 0;
           u.plumb.scale.y = Math.max(0.01, u.p[1] - floorY);
-          u.plumb.visible = !anchored && t >= 19;
+          u.plumb.visible = !anchored && t >= u.keys[1][0] - 1;
           u.lab.dy = -16;
           u.lab.el.textContent = anchored ? `${u.id} anchor` : u.id;
           u.lab.el.classList.toggle('is-anchor', anchored);
@@ -220,12 +223,12 @@ export function createActors(scene, labelRoot, renderer) {
           if (dx * dx + dz * dz > 0.003) u.heading = Math.atan2(dx, -dz);
           const airT = Math.max(0, Math.min(t, last) - (u.enteredAt ?? first));
           const air = Math.max(20, u.air0 - airT * u.airRate); // bar
-          const gas = fix.inside && fix.level === 2 && u.p[0] > -6 && u.p[0] < 6 && u.p[2] < 1.5 && t >= 100;
-          const heat = fix.inside && fix.level === 1 && u.p[0] < -3;
+          const gb = gasBox?.box;
+          const gas = !!gb && fix.inside && fix.level === gasBox.level && t >= gasBox.t && u.p[0] > gb[0] - 2 && u.p[0] < gb[1] + 2 && u.p[2] > gb[2] - 2 && u.p[2] < gb[3] + 4;
           let status = onEngine ? `On engine, arrives in ${fmtClock(Math.max(0, ENGINE_ARRIVAL_CLOCK - clockAt(t)))}` : fix.inside ? `Level ${fix.level}` : out ? 'Out, safe' : 'On scene';
           if (fix.inside && gas) status = `Level ${fix.level}, gas warning`;
           if (mayday) status = 'MAYDAY';
-          u.state = { fix, status, air, gas, heat, mayday, onEngine, out };
+          u.state = { fix, status, air, gas, mayday, onEngine, out };
           const col = mayday ? C.mayday : gas ? C.gas : C.bone;
           u.bodyMat.color.set(col); u.halo.material.color.set(col); u.disc.material.color.set(col); u.edge.material.color.set(col);
           const r = Math.max(0.5, fix.sigma * 2); // 2 sigma, true scale, with a visible minimum
@@ -268,7 +271,7 @@ export function createActors(scene, labelRoot, renderer) {
       const pOn = t >= PERSON.t && t < PERSON.rescued && api.cut >= 2;
       person.visible = pOn; personLab.show = pOn;
       person.userData.ring.scale.setScalar(1 + 0.25 * Math.sin(wall * 4));
-      for (const d of doors) { const on = t >= (d.ok ? 36 : T.heatSeen); d.frame.visible = on; d.lab.show = on; d.lab.el.textContent = `Entrance ${d.id}: ${d.note.toLowerCase()}`; }
+      for (const d of doors) { const on = t >= d.t; d.frame.visible = on; d.lab.show = on; d.lab.el.textContent = `Entrance ${d.id}`; }
 
       // ways out (recomputed a few times per second: cheap, and it follows the map)
       routeClock += realDt;
@@ -276,7 +279,7 @@ export function createActors(scene, labelRoot, renderer) {
         routeClock = 0;
         for (const u of units) {
           if (u.kind !== 'crew') continue;
-          const want = api.showRoutes && u.state.mayday;
+          const want = api.showRoutes && u.state.mayday && !api.intro;
           const r = u.g.visible && u.state.fix.inside ? routeOut(u.p, t) : null;
           u.route = r;
           setRoute(u.id, want ? r : null);
@@ -287,7 +290,7 @@ export function createActors(scene, labelRoot, renderer) {
     // Project labels to the screen.
     layout(camera, w, h) {
       for (const l of labels) {
-        const on = l.show && api.showLabels;
+        const on = l.show && api.showLabels && !api.intro;
         if (on) {
           v.copy(l.p).project(camera);
           if (v.z < 1 && v.z > -1 && Math.abs(v.x) < 1.05 && Math.abs(v.y) < 1.05) {

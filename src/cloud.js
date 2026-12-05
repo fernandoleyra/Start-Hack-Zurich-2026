@@ -2,14 +2,15 @@
 // Each point stores when it was first observed and by which drone, so the
 // whole map can be scrubbed on the timeline without re-simulating.
 import * as THREE from 'three';
-import { DRONES, DRONE_COLORS, LOCAL_MAP_OFFSETS, TOTAL, T, posAt } from './scenario.js';
+import { B, DRONES, DRONE_COLORS, LOCAL_MAP_OFFSETS, TOTAL, T, HAZARDS, COLLAPSE_BOX, INT_BAND, posAt } from './scenario.js';
 
 const VERT = /* glsl */`
   attribute float aReveal;
   attribute float aDrone;
   attribute float aKind;
   attribute float aZone;
-  uniform float uTime, uDrift, uSize, uScale, uCollapseT, uRescanT, uShellFade, uCutY;
+  attribute float aHeat;
+  uniform float uTime, uDrift, uSize, uScale, uCollapseT, uRescanT, uShellFade, uCutY, uHeatT, uT0;
   uniform vec3 uOffsets[6];
   uniform vec3 uColors[6];
   uniform vec3 uShared;
@@ -19,12 +20,14 @@ const VERT = /* glsl */`
   void main() {
     vec3 p = position;
     int d = int(aDrone + 0.5);
-    p += uOffsets[d] * uDrift;
+    // without a shared frame every drone's error keeps growing while it flies
+    p += uOffsets[d] * uDrift * clamp((aReveal - uT0) / 22.0, 0.25, 1.5);
     float age = uTime - aReveal;
     float seen = step(0.0, age);
     float flash = exp(-max(age, 0.0) * 1.1);
     vec3 base = mix(uShared, uColors[d], uDrift);
     base = mix(base, vec3(0.86, 0.9, 0.92), (1.0 - aKind) * 0.45 * (1.0 - uDrift));
+    base = mix(base, vec3(1.0, 0.42, 0.2), aHeat * step(uHeatT, uTime) * (1.0 - uDrift));
     vColor = mix(base, vec3(1.0), flash * 0.75);
     vAlpha = seen * (0.3 + 0.6 * flash + 0.35 * aKind) * mix(1.0, 1.0 - 0.8 * uShellFade, 1.0 - aKind);
     if (aZone > 0.5 && uTime > uCollapseT) {
@@ -51,26 +54,18 @@ const FRAG = /* glsl */`
     #include <colorspace_fragment>
   }`;
 
-// shellPts / interiorPts: Float32Array xyz.
-export function buildCloud(shellPts, interiorPts) {
-  const nS = shellPts.length / 3, nI = interiorPts.length / 3, n = nS + nI;
-  const pos = new Float32Array(n * 3); pos.set(shellPts); pos.set(interiorPts, nS * 3);
-  const reveal = new Float32Array(n).fill(1e9), drone = new Float32Array(n), kind = new Float32Array(n), zone = new Float32Array(n);
-  for (let i = nS; i < n; i++) {
-    kind[i] = 1;
-    const x = pos[i * 3], y = pos[i * 3 + 1], z = pos[i * 3 + 2];
-    if (x > 1 && x < 7 && Math.abs(z) < 2.6 && y > 4 && y < 8.2) zone[i] = 1;
-  }
-
-  // Spatial hash, then replay every drone's flight and stamp the points it passes.
+// Replay every drone's flight and stamp each point with the time it is first
+// observed and by which drone. kind: 0 = outside surface, 1 = interior.
+export function stamp(pos, kind) {
+  const n = pos.length / 3;
+  const reveal = new Float32Array(n).fill(1e9), drone = new Float32Array(n);
   const CELL = 4, cells = new Map();
-  const ck = (x, y, z) => ((Math.floor(x / CELL) + 512) * 1024 + (Math.floor(y / CELL) + 512)) * 1024 + (Math.floor(z / CELL) + 512);
   for (let i = 0; i < n; i++) {
-    const k = ck(pos[i * 3], pos[i * 3 + 1], pos[i * 3 + 2]);
+    const k = ((Math.floor(pos[i * 3] / CELL) + 512) * 1024 + (Math.floor(pos[i * 3 + 1] / CELL) + 512)) * 1024 + (Math.floor(pos[i * 3 + 2] / CELL) + 512);
     let arr = cells.get(k); if (!arr) cells.set(k, (arr = [])); arr.push(i);
   }
   const p = [0, 0, 0];
-  for (let t = 20; t <= TOTAL; t += 0.2) {
+  for (let t = 10; t <= TOTAL; t += 0.2) {
     DRONES.forEach((d, di) => {
       for (const [t0, t1, R, mode] of d.scans) {
         if (t < t0 || t > t1) continue;
@@ -84,17 +79,37 @@ export function buildCloud(shellPts, interiorPts) {
             const i = arr[j];
             if (kind[i] !== want) continue;
             const dx = pos[i * 3] - p[0], dy = pos[i * 3 + 1] - p[1], dz = pos[i * 3 + 2] - p[2];
-            if (want && Math.abs(dy) > 2.7) continue;
-            const d2 = dx * dx + dy * dy + dz * dz;
+            if (want && Math.abs(dy) > INT_BAND) continue;
+            const d2 = dx * dx + (INT_BAND > 50 ? dy * dy * 0.3 : dy * dy) + dz * dz;
             if (d2 > R2) continue;
             // points further from the drone are stamped a moment later: reads as a sweep
-            reveal[i] = t + Math.sqrt(d2) * 0.03; drone[i] = di;
+            reveal[i] = t + Math.sqrt(d2) * 0.05; drone[i] = di;
             arr[j] = arr[arr.length - 1]; arr.pop();
           }
         }
       }
     });
   }
+  return { reveal, drone };
+}
+
+// shellPts / interiorPts: Float32Array xyz.
+export function buildCloud(shellPts, interiorPts) {
+  const nS = shellPts.length / 3, nI = interiorPts.length / 3, n = nS + nI;
+  const pos = new Float32Array(n * 3); pos.set(shellPts); pos.set(interiorPts, nS * 3);
+  const kind = new Float32Array(n), zone = new Float32Array(n), heat = new Float32Array(n);
+  const [cx0, cx1, cz0, cz1, cy0, cy1] = COLLAPSE_BOX;
+  const fire = HAZARDS.find((h) => h.kind === 'heat');
+  for (let i = 0; i < n; i++) {
+    const x = pos[i * 3], y = pos[i * 3 + 1], z = pos[i * 3 + 2];
+    if (i >= nS) { kind[i] = 1; if (x > cx0 && x < cx1 && z > cz0 && z < cz1 && y > cy0 && y < cy1) zone[i] = 1; }
+    if (fire) {
+      const [x0, x1, z0, z1] = fire.box, y0 = fire.level * B.floorH;
+      const d = Math.hypot(Math.max(x0 - x, 0, x - x1), Math.max(z0 - z, 0, z - z1), Math.max(y0 - y, 0, y - y0 - 3.5));
+      heat[i] = Math.max(0, 1 - d / 3.5);
+    }
+  }
+  const { reveal, drone } = stamp(pos, kind);
 
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
@@ -102,11 +117,12 @@ export function buildCloud(shellPts, interiorPts) {
   geo.setAttribute('aDrone', new THREE.BufferAttribute(drone, 1));
   geo.setAttribute('aKind', new THREE.BufferAttribute(kind, 1));
   geo.setAttribute('aZone', new THREE.BufferAttribute(zone, 1));
+  geo.setAttribute('aHeat', new THREE.BufferAttribute(heat, 1));
   geo.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 6, 0), 500);
   const mat = new THREE.ShaderMaterial({
     vertexShader: VERT, fragmentShader: FRAG, transparent: true, depthWrite: false,
     uniforms: {
-      uTime: { value: 0 }, uDrift: { value: 0 }, uSize: { value: 0.105 }, uShellFade: { value: 0 }, uCutY: { value: 99 }, uScale: { value: 800 },
+      uTime: { value: 0 }, uDrift: { value: 0 }, uSize: { value: 0.105 }, uShellFade: { value: 0 }, uCutY: { value: 99 }, uHeatT: { value: T.heatSeen }, uT0: { value: Math.min(...DRONES.flatMap((d) => d.scans.map((s) => s[0]))) }, uScale: { value: 800 },
       uCollapseT: { value: T.collapse }, uRescanT: { value: T.rescan },
       uOffsets: { value: LOCAL_MAP_OFFSETS.map((o) => new THREE.Vector3(...o)) },
       uColors: { value: DRONE_COLORS.map((c) => new THREE.Color(c)) },

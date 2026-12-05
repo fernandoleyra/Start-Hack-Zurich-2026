@@ -4,25 +4,30 @@ import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
-import { PHASES, TOTAL, T, BRIEFING, phaseAt, clockAt, fmtClock, ENGINE_ARRIVAL_CLOCK } from './scenario.js';
+import { SCENE, PHASES, TOTAL, T, BRIEFING, EVENTS, WATCH_BRIEF, INTRO_CAM, ENGINE_ARRIVAL_CLOCK, phaseAt, clockAt, fmtClock } from './scenario.js';
 import { createSite, loadSiteModel, sampleMeshes, sampleInterior, look } from './site.js';
-import { buildCloud } from './cloud.js';
+import { buildCloud, stamp } from './cloud.js';
 import { createActors } from './actors.js';
+import { INTRO, TEAM, ASSUMPTIONS, SOURCES } from './deck.js';
 
 const $ = (id) => document.getElementById(id);
+const el = (tag, cls, html) => { const e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e; };
 const canvas = $('gl');
 const smooth = (a, b, x) => { const k = Math.min(1, Math.max(0, (x - a) / (b - a))); return k * k * (3 - 2 * k); };
+const ease = (cur, goal, dt, rate) => cur + (goal - cur) * (1 - Math.exp(-dt * rate));
+const isScan = SCENE.site.kind === 'scan';
+const N = INTRO.length;
 
 // ---------- renderer ----------
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
 renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
 const scene = new THREE.Scene();
-scene.background = new THREE.Color('#131517');
-scene.fog = new THREE.Fog('#131517', 140, 420);
+scene.background = new THREE.Color('#0d0f11');
+scene.fog = new THREE.Fog('#0d0f11', 140, 420);
 const camera = new THREE.PerspectiveCamera(36, 1, 0.5, 1200);
-camera.position.set(...PHASES[0].cam.p);
+camera.position.set(...INTRO_CAM.p);
 const controls = new OrbitControls(camera, canvas);
-controls.target.set(...PHASES[0].cam.t);
+controls.target.set(...INTRO_CAM.t);
 controls.enableDamping = true; controls.dampingFactor = 0.08;
 controls.maxPolarAngle = Math.PI * 0.495; controls.minDistance = 6; controls.maxDistance = 320;
 scene.add(new THREE.HemisphereLight('#dfe6ee', '#2a2c2f', 1.5));
@@ -30,37 +35,50 @@ const sun = new THREE.DirectionalLight('#ffffff', 1.6); sun.position.set(40, 70,
 
 const composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(2, 2, { samples: 4, type: THREE.HalfFloatType }));
 composer.addPass(new RenderPass(scene, camera));
-const bloom = new UnrealBloomPass(new THREE.Vector2(2, 2), 0.3, 0.6, 0.9);
-composer.addPass(bloom);
+composer.addPass(new UnrealBloomPass(new THREE.Vector2(2, 2), 0.3, 0.6, 0.9));
 composer.addPass(new OutputPass());
 
 // ---------- world ----------
 const site = createSite(scene);
 const actors = createActors(scene, $('labels'), renderer);
 let cloud = null;
-function rebuildCloud() {
-  if (cloud) { scene.remove(cloud.points); cloud.dispose(); }
-  cloud = buildCloud(sampleMeshes(site.shell, 80000), sampleInterior(64000));
-  cloud.points.visible = layers.map;
+function setCloud(shellPts, interiorPts) {
+  cloud = buildCloud(shellPts, interiorPts);
+  if (isScan) cloud.mat.uniforms.uSize.value = 0.05;
   scene.add(cloud.points);
+}
+if (isScan) {
+  // The photogrammetry: seen from outside its near walls and ceiling are culled, so the
+  // room reads like a model with the lid off. Every vertex lights up when a drone sees it.
+  loadSiteModel(`./site/${SCENE.site.file}`, SCENE.site.file, { raw: true, dollhouse: true, reveal: true }).then((obj) => {
+    obj.traverse((o) => {
+      if (!o.isMesh) return;
+      const src = o.geometry.attributes.position, n = src.count, pos = new Float32Array(n * 3), v = new THREE.Vector3();
+      for (let i = 0; i < n; i++) { v.fromBufferAttribute(src, i).applyMatrix4(o.matrixWorld); pos[i * 3] = v.x; pos[i * 3 + 1] = v.y; pos[i * 3 + 2] = v.z; }
+      o.geometry.setAttribute('aReveal', new THREE.BufferAttribute(stamp(pos, new Float32Array(n).fill(1)).reveal, 1));
+    });
+    site.setShell(obj, false);
+    setCloud(new Float32Array(0), sampleMeshes(obj, 42000, 0.06, (nrm) => nrm.y > -0.35));
+  }).catch((err) => { console.error(err); showBanner('The scan could not be loaded.', 'heat'); });
+} else {
+  setCloud(sampleMeshes(site.shell, 80000), sampleInterior(64000));
 }
 
 // ---------- state ----------
-const layers = { map: true, hazards: true, tracks: true, links: true, labels: true, autocam: true };
-const state = { t: 0, playing: false, speed: 1, phase: -1, selected: 'F3', localMaps: false, drift: 0, xray: 0, xrayGoal: 0, cut: 2 };
+const state = { ch: 0, t: 0, playing: false, phase: -1, selected: 'F3', localMaps: false, drift: 0, xray: 0, xrayGoal: 0, cut: 2, gain: 0.3, reveal: 1, storyT0: null, ox: 0, oy: 0 };
+const inIntro = () => state.ch < N;
 actors.selected = state.selected;
-rebuildCloud();
 
-// ---------- camera direction ----------
-const cam = { tween: null, follow: null, selFollow: false, last: new THREE.Vector3() };
+// ---------- camera ----------
+const cam = { tween: null, follow: null, selFollow: false };
 const tmpA = new THREE.Vector3(), tmpB = new THREE.Vector3();
-function goPhaseCam(i) {
-  const c = PHASES[i].cam;
-  cam.selFollow = false;
-  controls.autoRotate = false;
+function goCam(c) {
+  cam.selFollow = false; controls.autoRotate = false;
   if (c.follow) { cam.follow = c; cam.tween = null; return; }
   cam.follow = null;
-  cam.tween = { p0: camera.position.clone(), t0: controls.target.clone(), p1: new THREE.Vector3(...c.p), t1: new THREE.Vector3(...c.t), k: 0, orbit: c.orbit };
+  const p1 = new THREE.Vector3(...c.p), t1 = new THREE.Vector3(...c.t);
+  if (isScan && !inIntro()) p1.sub(t1).multiplyScalar(1.14).add(t1); // room for the headline
+  cam.tween = { p0: camera.position.clone(), t0: controls.target.clone(), p1, t1, k: 0, orbit: c.orbit };
 }
 function updateCamera(dt) {
   if (cam.tween) {
@@ -85,41 +103,124 @@ function updateCamera(dt) {
 }
 controls.addEventListener('start', () => { cam.tween = null; cam.follow = null; controls.autoRotate = false; });
 
-// ---------- UI: static builds ----------
-const segs = $('segs');
+// ---------- intro chapters ----------
+const intro = $('intro');
+function setLocal(local) {
+  state.localMaps = local;
+  document.querySelectorAll('[data-mode]').forEach((b) => { const on = (b.dataset.mode === 'local') === local; b.classList.toggle('is-on', on); b.setAttribute('aria-pressed', on); });
+  const lede = intro.querySelector('[data-idea]');
+  const c = INTRO[state.ch];
+  if (lede && c?.kind === 'idea') lede.textContent = local ? c.off : c.on;
+  refreshUI(true);
+}
+const stat = (s) => `<div class="stat"><b>${s.n}</b><p>${s.l}</p><small>${s.s}</small></div>`;
+const switchHtml = '<div class="switch" role="group" aria-label="Positioning"><button type="button" data-mode="local">Today: drift</button><button type="button" data-mode="shared">Known position</button></div>';
+function renderIntro(c) {
+  intro.className = `is-${c.kind}${c.kind === 'story' ? ' story' : ''}`;
+  intro.replaceChildren();
+  const add = (tag, cls, html) => intro.appendChild(el(tag, cls, html));
+  if (c.kind === 'story') {
+    add('p', 'display', c.line);
+    add('p', 'timer', `<i></i><span id="timer-txt">Space to start · ${c.seconds} s</span>`);
+    state.storyT0 = null;
+    return;
+  }
+  add('p', 'kicker', c.kicker);
+  add('h1', '', c.title);
+  if (c.kind === 'team') {
+    const grid = add('div', 'team');
+    for (const m of TEAM.members) {
+      const card = el('div', 'member');
+      const ph = el('div', 'ph', `<span>${m.name.split(/\s+/).map((w) => w[0]).join('').slice(0, 2)}</span>`);
+      const img = new Image(); img.alt = '';
+      img.addEventListener('load', () => ph.replaceChildren(img));
+      img.src = m.photo;
+      card.append(ph, el('b', '', m.name), el('small', '', m.title));
+      grid.appendChild(card);
+    }
+  } else if (c.kind === 'stats') {
+    add('p', 'lede', c.body);
+    add('div', 'stats', c.stats.map(stat).join(''));
+  } else if (c.kind === 'market') {
+    add('div', 'stats', c.stats.map(stat).join(''));
+    add('div', 'model', `<div><p class="kicker">${c.model.label}</p><b>${c.model.sum}</b><p>${c.model.line}</p><p class="q">${c.model.note} ${c.payers}</p></div>
+      <div><p class="kicker">Where we start</p><ol>${c.steps.map((s) => `<li>${s}</li>`).join('')}</ol></div>`);
+  } else if (c.kind === 'idea') {
+    const lede = add('p', 'lede'); lede.dataset.idea = '1';
+    const row = add('div', 'row', `${switchHtml}<button type="button" class="cta" id="start-demo">Start the demo <svg viewBox="0 0 24 24"><path d="M5 3l16 9-16 9z"/></svg></button>`);
+    row.querySelector('#start-demo').addEventListener('click', () => go(N));
+    row.querySelectorAll('[data-mode]').forEach((b) => b.addEventListener('click', () => setLocal(b.dataset.mode === 'local')));
+    setLocal(true);
+  }
+}
+
+// ---------- navigation ----------
+const dots = $('dots'), segs = $('segs');
+INTRO.forEach((c, i) => {
+  const b = el('button', '', c.nav); b.type = 'button';
+  b.addEventListener('click', () => go(i));
+  dots.appendChild(b);
+});
 PHASES.forEach((p, i) => {
-  const b = document.createElement('button');
-  b.type = 'button'; b.dataset.id = p.id; b.style.flex = `${p.t1 - p.t0} 1 0`;
-  b.innerHTML = `<b>${String(i + 1).padStart(2, '0')}</b>${p.short || p.title}`;
-  b.title = p.title;
-  b.addEventListener('click', () => seek(p.t0 + 0.01));
+  const b = el('button', '', p.short || p.title); b.type = 'button'; b.style.flex = `${p.t1 - p.t0} 1 0`; b.title = p.title;
+  b.addEventListener('click', () => { if (!scrub.moved) go(N + i); });
   segs.appendChild(b);
 });
-// The scrub input sits on top of the phase buttons' top rule only.
-const unitList = $('unit-list');
-const rows = {};
-actors.units.forEach((u, i) => {
-  if (i === 6 || i === 9) { const s = document.createElement('li'); s.className = 'sep'; s.setAttribute('aria-hidden', 'true'); unitList.appendChild(s); }
-  const li = document.createElement('li');
-  const b = document.createElement('button');
-  b.type = 'button'; b.className = 'unit'; b.dataset.kind = u.kind;
-  b.innerHTML = `<span class="id">${u.id}</span><span class="st"></span><span class="m"></span>`;
-  b.addEventListener('click', () => select(u.id));
-  li.appendChild(b); unitList.appendChild(li);
-  rows[u.id] = { b, st: b.children[1], m: b.children[2] };
-});
-const BAR_KEYS = [['gnss', 'GNSS'], ['uwb', 'UWB ranging'], ['imu', 'Inertial'], ['baro', 'Barometer'], ['vis', 'Vision']];
-const bars = {};
-for (const [k, name] of BAR_KEYS) {
-  const s = document.createElement('span'); s.textContent = name;
-  const bar = document.createElement('div'); bar.className = 'bar'; bar.dataset.k = k; bar.innerHTML = '<i></i>';
-  $('fix-bars').append(s, bar); bars[k] = { fill: bar.firstChild, s, bar };
+function go(i) {
+  i = Math.max(0, Math.min(N + PHASES.length - 1, i));
+  const wasIntro = inIntro();
+  state.ch = i;
+  document.body.classList.toggle('is-intro', i < N);
+  document.body.classList.toggle('is-demo', i >= N);
+  actors.intro = i < N;
+  if (i < N) {
+    setPlaying(false);
+    if (state.localMaps) setLocal(false);
+    renderIntro(INTRO[i]);
+    if (!wasIntro || !started) goCam({ ...INTRO_CAM, orbit: 0.25 });
+    state.xrayGoal = 0; state.cut = actors.cut = 2;
+    [...dots.children].forEach((b, k) => { b.classList.toggle('is-now', k === i); b.classList.toggle('is-done', k < i); });
+    [...segs.children].forEach((b) => b.classList.remove('is-now'));
+  } else {
+    if (wasIntro && state.localMaps) setLocal(false);
+    [...dots.children].forEach((b) => { b.classList.remove('is-now'); b.classList.add('is-done'); });
+    state.phase = -1;
+    seek(PHASES[i - N].t0 + 0.01);
+    setPlaying(true);
+  }
+  try { sessionStorage.setItem('lotse-ch', String(i)); } catch { /* storage not available */ }
+  refreshUI(true);
 }
-const briefEls = BRIEFING.map((b) => {
-  const li = document.createElement('li'); li.dataset.tone = b.tone; li.hidden = true;
-  li.innerHTML = `<i></i><span>${b.text}</span><small>${b.src}</small>`;
-  $('brief-list').appendChild(li); return li;
+const step = (d) => go((inIntro() ? state.ch : N + phaseAt(state.t)) + d);
+
+function setPlaying(p) {
+  if (p && state.t >= TOTAL - 0.05) state.t = 0;
+  state.playing = p;
+  $('play-ico').innerHTML = p ? '<path d="M6 4h4v16H6zM14 4h4v16h-4z"/>' : '<path d="M7 4l14 8-14 8z"/>';
+}
+function seek(t) { state.t = Math.min(TOTAL, Math.max(0, t)); }
+$('play').addEventListener('click', () => setPlaying(!state.playing));
+
+// Drag along the timeline to scrub.
+const scrub = { down: false, moved: false, x0: 0 };
+const track = $('track');
+function timeAtX(x) {
+  const kids = [...segs.children];
+  for (let i = 0; i < kids.length; i++) {
+    const r = kids[i].getBoundingClientRect();
+    if (x <= r.right || i === kids.length - 1) return PHASES[i].t0 + Math.min(1, Math.max(0, (x - r.left) / r.width)) * (PHASES[i].t1 - PHASES[i].t0);
+  }
+  return 0;
+}
+track.addEventListener('pointerdown', (e) => { scrub.down = true; scrub.moved = false; scrub.x0 = e.clientX; });
+window.addEventListener('pointermove', (e) => {
+  if (!scrub.down) return;
+  if (!scrub.moved && Math.abs(e.clientX - scrub.x0) < 5) return;
+  scrub.moved = true;
+  if (inIntro()) { go(N); setPlaying(false); }
+  seek(timeAtX(e.clientX));
 });
+window.addEventListener('pointerup', () => { scrub.down = false; setTimeout(() => { scrub.moved = false; }, 0); });
 
 function select(id) {
   state.selected = id; actors.selected = id;
@@ -128,203 +229,166 @@ function select(id) {
 }
 actors.onSelect = select;
 
-let toastTimer = 0;
-function toast(msg, ms = 3200) { const el = $('toast'); el.textContent = msg; el.hidden = false; clearTimeout(toastTimer); toastTimer = setTimeout(() => { el.hidden = true; }, ms); }
-
-// ---------- transport ----------
-function setPlaying(p) {
-  if (p && state.t >= TOTAL - 0.05) state.t = 0;
-  state.playing = p;
-  $('play-ico').innerHTML = p ? '<path d="M6 4h4v16H6zM14 4h4v16h-4z"/>' : '<path d="M7 4l14 8-14 8z"/>';
+// ---------- static UI ----------
+$('mode-shared').dataset.mode = 'shared'; $('mode-local').dataset.mode = 'local';
+$('mode-shared').addEventListener('click', () => setLocal(false));
+$('mode-local').addEventListener('click', () => setLocal(true));
+const BAR_KEYS = [['gnss', 'GNSS'], ['uwb', 'UWB'], ['imu', 'Inertial'], ['baro', 'Barometer'], ['vis', 'Vision']];
+const bars = {};
+for (const [k, name] of BAR_KEYS) {
+  const s = el('span', '', name), bar = el('div', 'bar', '<i></i>'); bar.dataset.k = k;
+  $('fix-bars').append(s, bar); bars[k] = { fill: bar.firstChild, s, bar };
 }
-function seek(t) { state.t = Math.min(TOTAL, Math.max(0, t)); }
-$('play').addEventListener('click', () => setPlaying(!state.playing));
-$('scrub').addEventListener('input', (e) => { seek(+e.target.value); });
-document.querySelectorAll('[data-speed]').forEach((b) => b.addEventListener('click', () => {
-  state.speed = +b.dataset.speed;
-  document.querySelectorAll('[data-speed]').forEach((x) => x.classList.toggle('is-on', x === b));
-}));
-document.querySelectorAll('[data-layer]').forEach((b) => b.addEventListener('click', () => {
-  const k = b.dataset.layer; layers[k] = !layers[k];
-  b.classList.toggle('is-on', layers[k]); b.setAttribute('aria-pressed', layers[k]);
-  applyLayers();
-}));
-function applyLayers() {
-  if (cloud) cloud.points.visible = layers.map;
-  actors.groups.hazards.visible = layers.hazards;
-  actors.groups.tracks.visible = layers.tracks;
-  actors.groups.links.visible = layers.links;
-  actors.showLabels = layers.labels;
-  if (!layers.autocam) { cam.tween = null; cam.follow = null; controls.autoRotate = false; }
-}
-function setCut(c) {
-  state.cut = c; actors.cut = c;
-  document.querySelectorAll('[data-cut]').forEach((b) => { const on = +b.dataset.cut === c; b.classList.toggle('is-on', on); b.setAttribute('aria-pressed', on); });
-}
-document.querySelectorAll('[data-cut]').forEach((b) => b.addEventListener('click', () => setCut(+b.dataset.cut)));
-function setMode(local) {
-  state.localMaps = local;
-  $('mode-shared').classList.toggle('is-on', !local); $('mode-local').classList.toggle('is-on', local);
-  $('mode-shared').setAttribute('aria-pressed', !local); $('mode-local').setAttribute('aria-pressed', local);
-}
-$('mode-shared').addEventListener('click', () => setMode(false));
-$('mode-local').addEventListener('click', () => setMode(true));
-$('sat').addEventListener('input', (e) => { look.uSaturation.value = e.target.value / 100; look.uGain.value = 0.8 + 0.2 * (e.target.value / 100); });
-$('xray').addEventListener('input', (e) => { state.xray = state.xrayGoal = e.target.value / 100; });
+const briefEls = BRIEFING.map((b) => {
+  const li = el('li', '', `<i></i><span>${b.text}</span><small>${b.src}</small>`); li.dataset.tone = b.tone; li.hidden = true;
+  $('brief-list').appendChild(li); return li;
+});
+const mapReady = clockAt(PHASES.find((p) => p.id === 'briefing').t0);
+$('replay-list').innerHTML = [
+  [fmtClock(ENGINE_ARRIVAL_CLOCK - mapReady), 'minutes of map before the engine arrived'],
+  ['0', 'maps merged'],
+  [`${Math.round(clockAt(T.f3Out) - clockAt(T.mayday))} s`, 'from Mayday to outside'],
+].map(([b, s]) => `<li><b>${b}</b><span>${s}</span></li>`).join('');
+$('assume-list').innerHTML = ASSUMPTIONS.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join('');
+$('source-list').innerHTML = SOURCES.map(([k, u]) => `<li><a href="${u}" target="_blank" rel="noopener">${k}</a></li>`).join('');
 $('open-assume').addEventListener('click', () => { $('assume').hidden = false; $('close-assume').focus(); });
 $('close-assume').addEventListener('click', () => { $('assume').hidden = true; });
 $('assume').addEventListener('click', (e) => { if (e.target === $('assume')) $('assume').hidden = true; });
+$('scene-switch').textContent = isScan ? 'Scene: concept building' : 'Scene: this hall';
+$('scene-switch').addEventListener('click', () => {
+  try { sessionStorage.setItem('lotse-ch', String(Math.max(state.ch, N))); } catch { /* storage not available */ }
+  location.hash = isScan ? 'concept' : 'hall';
+  location.reload();
+});
 
 const watchId = () => (actors.byId[state.selected]?.kind === 'crew' ? state.selected : 'F3');
 $('mayday').addEventListener('click', () => {
   const id = watchId();
-  if (id === 'F3' && state.t >= T.mayday && state.t < T.f3Out) { toast('F3 pressed Mayday themselves. The way out is already on their watch.'); return; }
+  if (id === 'F3' && state.t >= T.mayday && state.t < T.f3Out) return;
   if (actors.manualMayday.has(id)) actors.manualMayday.delete(id); else actors.manualMayday.add(id);
   refreshUI(true);
 });
 
 window.addEventListener('keydown', (e) => {
-  if (e.target.tagName === 'INPUT' && e.target.type !== 'range') return;
-  if (e.key === 'Escape') $('assume').hidden = true;
-  else if (e.key === ' ') { e.preventDefault(); setPlaying(!state.playing); }
-  else if (e.key === 'ArrowRight' && e.target.type !== 'range') seek(PHASES[Math.min(PHASES.length - 1, phaseAt(state.t) + 1)].t0 + 0.01);
-  else if (e.key === 'ArrowLeft' && e.target.type !== 'range') seek(PHASES[Math.max(0, phaseAt(state.t - 1) - (state.t - PHASES[phaseAt(state.t)].t0 < 1.5 ? 1 : 0))].t0 + 0.01);
-  else if (e.key >= '1' && e.key <= '9') seek(PHASES[+e.key - 1].t0 + 0.01);
-  else if (e.key.toLowerCase() === 'm' && !$('mayday').disabled) $('mayday').click();
+  if (e.metaKey || e.ctrlKey || e.altKey) return;
+  const k = e.key;
+  if (k === 'Escape') $('assume').hidden = true;
+  else if (k === ' ') {
+    e.preventDefault();
+    if (!inIntro()) setPlaying(!state.playing);
+    else if (INTRO[state.ch].kind === 'story' && state.storyT0 == null) state.storyT0 = performance.now();
+    else step(1);
+  } else if (k === 'ArrowRight' || k === 'PageDown') { e.preventDefault(); step(1); }
+  else if (k === 'ArrowLeft' || k === 'PageUp') { e.preventDefault(); step(-1); }
+  else if (k.toLowerCase() === 'd') setLocal(!state.localMaps);
+  else if (k.toLowerCase() === 'm' && !inIntro() && !$('mayday').disabled) $('mayday').click();
 });
-
-// ---------- loading a real site model ----------
-async function useModel(url, name, opts) {
-  toast(`Loading ${name}…`, 60000);
-  try {
-    const obj = await loadSiteModel(url, name, opts);
-    site.setShell(obj, false);
-    rebuildCloud();
-    const s = obj.userData.size;
-    toast(`${name} loaded: ${s.x.toFixed(0)} × ${s.z.toFixed(0)} m footprint, ${s.y.toFixed(0)} m high. Colours desaturated.`, 6000);
-  } catch (err) {
-    console.error(err);
-    toast(`Could not load ${name}. ${err.message || 'Check the file format (.glb, .gltf, .obj, .ply).'}`, 8000);
-  }
-}
-$('load-btn').addEventListener('click', () => $('file').click());
-$('file').addEventListener('change', (e) => { const f = e.target.files[0]; if (f) useModel(URL.createObjectURL(f), f.name); });
-window.addEventListener('dragover', (e) => { e.preventDefault(); document.body.classList.add('drop'); });
-window.addEventListener('dragleave', () => document.body.classList.remove('drop'));
-window.addEventListener('drop', (e) => {
-  e.preventDefault(); document.body.classList.remove('drop');
-  const f = e.dataTransfer.files[0]; if (f) useModel(URL.createObjectURL(f), f.name);
-});
-// Optional: public/site/site.json = { "file": "site.glb", "scale": 1, "zUp": false, "rotateY": 0, "offset": [0,0,0] }
-fetch('./site/site.json').then((r) => (r.ok ? r.json() : null)).then((cfg) => { if (cfg?.file) useModel(`./site/${cfg.file}`, cfg.file, cfg); }).catch(() => {});
 
 // ---------- per-frame UI ----------
-let uiClock = 0;
+function showBanner(text, tone) { const b = $('banner'); b.hidden = !text; if (text) { b.textContent = text; b.dataset.tone = tone; } }
+const AUTO_SELECT = { anchors: 'D1', entry: 'F3', mayday: 'F3' };
+let uiClock = 0, segBox = null;
 function refreshUI(force) {
+  if (inIntro()) {
+    const c = INTRO[state.ch];
+    if (c.kind === 'story') {
+      const k = state.storyT0 == null ? 0 : Math.min(1, (performance.now() - state.storyT0) / (c.seconds * 1000));
+      intro.querySelector('.timer i')?.style.setProperty('--k', k);
+      const txt = $('timer-txt');
+      if (txt && state.storyT0 != null) txt.textContent = k >= 1 ? `${c.seconds} s` : `${Math.ceil(c.seconds * (1 - k))} s`;
+    }
+    showBanner('');
+    return;
+  }
   const t = state.t, pi = phaseAt(t), ph = PHASES[pi];
   if (pi !== state.phase) {
-    state.phase = pi;
-    $('ph-num').textContent = String(pi + 1).padStart(2, '0');
-    $('ph-count').textContent = `Step ${pi + 1} of ${PHASES.length}`;
+    state.phase = pi; state.ch = N + pi;
+    $('ph-num').textContent = `${String(pi + 1).padStart(2, '0')} / ${String(PHASES.length).padStart(2, '0')}`;
     $('ph-title').textContent = ph.title; $('ph-body').textContent = ph.body; $('ph-pos').textContent = ph.pos;
-    [...segs.children].forEach((b, i) => { b.classList.toggle('is-done', i < pi); b.classList.toggle('is-now', i === pi); });
-    state.xrayGoal = ph.xray; setCut(ph.cut ?? 2);
-    if (layers.autocam) goPhaseCam(pi);
-    document.querySelector('.brief').classList.toggle('is-live', ph.id === 'briefing');
+    const s = $('step'); s.classList.remove('swap'); void s.offsetWidth; s.classList.add('swap');
+    [...segs.children].forEach((b, i) => b.classList.toggle('is-now', i === pi));
+    document.querySelectorAll('[data-panel]').forEach((p) => { p.hidden = p.dataset.panel !== ph.panel; });
+    state.xrayGoal = ph.xray ?? 0; state.cut = actors.cut = ph.cut ?? 2;
+    if (AUTO_SELECT[ph.id]) { state.selected = actors.selected = AUTO_SELECT[ph.id]; }
+    if (ph.panel !== 'map' && state.localMaps) setLocal(false);
+    goCam(ph.cam);
+    segBox = null;
   }
-  const pct = t / TOTAL * 100;
-  $('fill').style.width = `${pct}%`; $('head').style.left = `calc(${pct}% - 1px)`;
-  if (document.activeElement !== $('scrub')) $('scrub').value = t;
+  if (!segBox) { const a = track.getBoundingClientRect(); segBox = [...segs.children].map((b) => { const r = b.getBoundingClientRect(); return [r.left - a.left, r.width]; }); }
+  const [sx, sw] = segBox[pi];
+  $('fill').style.width = `${sx + sw * Math.min(1, (t - ph.t0) / (ph.t1 - ph.t0))}px`;
   $('clock').textContent = `T+${fmtClock(clockAt(t))}`;
 
   uiClock++;
   if (!force && uiClock % 6) return;
 
-  const seen = cloud.countAt(t);
-  $('stat-cov').textContent = `${Math.round(seen / cloud.total * 100)} % of surfaces`;
-  $('stat-pts').textContent = seen.toLocaleString('en-US').replace(/,/g, ' ');
-  $('stat-merge').textContent = state.localMaps ? '15 map pairs' : '0';
+  const ev = EVENTS.find((e) => t >= e.t0 && t < e.t1);
+  showBanner(ev ? ev.text : '', ev?.tone);
 
-  let shown = 0;
-  BRIEFING.forEach((b, i) => { const on = t >= b.t; briefEls[i].hidden = !on; if (on) shown++; });
-  $('brief-empty').hidden = shown > 0;
-  const eta = ENGINE_ARRIVAL_CLOCK - clockAt(t);
-  $('brief-eta').textContent = eta > 0 ? `arrives in ${fmtClock(eta)}` : 'on scene';
+  if (ph.panel === 'map') {
+    const local = state.localMaps;
+    $('panel').classList.toggle('is-drift', local);
+    $('cov').textContent = local ? '6' : cloud ? Math.round(cloud.countAt(t) / cloud.total * 100) : 0;
+    $('cov').nextElementSibling.hidden = local;
+    $('cov-cap').textContent = local ? 'separate maps that do not line up' : `of the ${isScan ? 'hall' : 'building'} in one shared map`;
+    $('mode-note').textContent = local
+      ? 'Without a trusted position every drone drifts a little more each second. Their measurements cannot be written into one map.'
+      : 'Every measurement carries a trusted position, so it is written straight into the map. Nothing to merge.';
+  } else $('panel').classList.remove('is-drift');
 
-  for (const u of actors.units) {
-    const r = rows[u.id], s = u.state;
-    r.st.textContent = s.status || '';
-    r.b.classList.toggle('is-on', u.id === state.selected);
-    r.b.classList.toggle('is-anchor', !!s.anchored);
-    r.b.classList.toggle('is-mayday', !!s.mayday);
-    r.b.setAttribute('aria-pressed', u.id === state.selected);
-    const live = t >= u.keys[0][0];
-    r.m.textContent = u.kind === 'crew' ? (s.onEngine ? '' : `${Math.round(s.air)} bar`) : live && s.fix ? `±${s.fix.sigma.toFixed(2)} m` : '';
+  if (ph.panel === 'brief') {
+    BRIEFING.forEach((b, i) => { briefEls[i].hidden = t < b.t; });
+    const eta = ENGINE_ARRIVAL_CLOCK - clockAt(t);
+    $('brief-eta').textContent = eta > 0 ? `arrives in ${fmtClock(eta)}` : 'on scene';
   }
 
-  const su = actors.byId[state.selected] || actors.byId.F3, f = su.state.fix;
-  $('fix-title').textContent = `Position of ${su.id}`;
-  const live = t >= su.keys[0][0];
-  if (f && live) {
-    $('fix-sigma').textContent = `± ${f.sigma < 0.1 ? f.sigma.toFixed(2) : f.sigma.toFixed(1)} m`;
-    $('fix-mode').textContent = f.mode;
-    for (const [k] of BAR_KEYS) {
-      bars[k].fill.style.width = `${Math.round(f.w[k] * 100)}%`;
-      const hide = k === 'vis' && su.kind !== 'drone';
-      bars[k].s.hidden = hide; bars[k].bar.hidden = hide;
+  if (ph.panel === 'fix') {
+    const su = actors.byId[state.selected] || actors.byId.F3, f = su.state.fix;
+    const live = t >= su.keys[0][0] && !su.state.onEngine;
+    $('fix-title').textContent = `Position of ${su.id}${su.state.anchored ? ', parked as anchor' : ''}`;
+    if (f && live) {
+      $('fix-sigma').textContent = `±${f.sigma < 0.1 ? f.sigma.toFixed(2) : f.sigma.toFixed(1)} m`;
+      $('fix-mode').textContent = f.mode;
+      for (const [k] of BAR_KEYS) {
+        bars[k].fill.style.width = `${Math.round(f.w[k] * 100)}%`;
+        const hide = k === 'vis' && su.kind !== 'drone';
+        bars[k].s.hidden = hide; bars[k].bar.hidden = hide;
+      }
+      $('fix-foot').textContent = f.inside
+        ? `${f.anchors.length} anchor${f.anchors.length === 1 ? '' : 's'} in view. Same frame as the map.`
+        : 'Open sky. Same frame as the map.';
+    } else {
+      $('fix-sigma').textContent = '±0.03 m';
+      $('fix-mode').textContent = 'On the engine: RTK GNSS';
+      for (const [k] of BAR_KEYS) bars[k].fill.style.width = k === 'gnss' ? '85%' : k === 'imu' ? '15%' : '0%';
+      $('fix-foot').textContent = 'Click any drone or firefighter to see how its position is held.';
     }
-    $('fix-foot').textContent = f.inside
-      ? `Level ${f.level} from barometer. ${f.anchors.length} anchor${f.anchors.length === 1 ? '' : 's'} in view${f.anchors.length ? ': ' + f.anchors.map((a) => a.id).join(', ') : ', error grows until one is in range'}.`
-      : 'Open sky. Same coordinate frame as every other unit.';
-  } else {
-    $('fix-sigma').textContent = '';
-    $('fix-mode').textContent = su.kind === 'drone' ? 'At the station' : 'On the engine';
-    for (const [k] of BAR_KEYS) bars[k].fill.style.width = '0%';
-    $('fix-foot').textContent = su.kind === 'drone' ? 'Launches with the alarm.' : 'Position follows the engine: RTK GNSS.';
   }
 
-  // watch
-  const wu = actors.byId[watchId()], ws = wu.state, w = $('watch');
-  const brief = !ws.fix?.inside || ws.onEngine;
-  w.classList.toggle('is-brief', brief);
-  w.classList.toggle('is-gas', !!ws.gas && !ws.mayday);
-  w.classList.toggle('is-mayday', !!ws.mayday);
-  $('w-top').textContent = ws.mayday ? `${wu.id} MAYDAY` : ws.onEngine ? `${wu.id} en route` : wu.id;
-  if (brief) {
-    const known = BRIEFING.filter((b) => t >= b.t);
-    $('w-brief').textContent = ws.out ? 'Out. Safe.' : t >= T.stairClear ? 'Entrance B. Gas level 2. North stairs clear.' : known.length ? known[known.length - 1].text : 'Alarm. No site data yet.';
-    $('w-main').textContent = ''; $('w-sub').textContent = ws.onEngine ? `arrives in ${fmtClock(Math.max(0, eta))}` : '';
-  } else {
-    const r = wu.route;
-    if (r && r.points.length > 1) {
-      const a = r.points[0], b = r.points[1];
-      const dx = b[0] - a[0], dz = b[2] - a[2], flat = Math.hypot(dx, dz);
-      const stairs = flat < 0.6 && Math.abs(b[1] - a[1]) > 0.3;
-      const ang = stairs ? 0 : Math.atan2(dx, -dz) - wu.heading;
-      $('w-arrow').style.transform = `rotate(${(ang * 180 / Math.PI).toFixed(0)}deg)`;
-      $('w-main').textContent = stairs ? (b[1] < a[1] ? 'Stairs down' : 'Stairs up') : `Exit ${r.exit}  ${Math.round(r.length)} m`;
+  if (ph.panel === 'mayday') {
+    const wu = actors.byId[watchId()], ws = wu.state, w = $('watch');
+    const inside = !!ws.fix?.inside && !ws.onEngine;
+    w.classList.toggle('is-brief', !inside);
+    w.classList.toggle('is-gas', !!ws.gas && !ws.mayday);
+    w.classList.toggle('is-mayday', !!ws.mayday);
+    $('w-top').textContent = ws.mayday ? `${wu.id} MAYDAY` : `${wu.id} WATCH`;
+    if (!inside) {
+      $('w-main').textContent = ws.out ? 'Out. Safe.' : WATCH_BRIEF; $('w-sub').textContent = '';
+    } else {
+      const r = wu.route;
+      if (r && r.points.length > 1) {
+        const a = r.points[0], b = r.points[1];
+        const dx = b[0] - a[0], dz = b[2] - a[2], stairs = Math.hypot(dx, dz) < 0.6 && Math.abs(b[1] - a[1]) > 0.3;
+        $('w-arrow').style.transform = `rotate(${(stairs ? 0 : (Math.atan2(dx, -dz) - wu.heading) * 180 / Math.PI).toFixed(0)}deg)`;
+        $('w-main').textContent = stairs ? (b[1] < a[1] ? 'Stairs down' : 'Stairs up') : `Exit ${r.exit} · ${Math.round(r.length)} m`;
+      }
+      $('w-sub').textContent = ws.gas ? 'GAS' : `${Math.round(ws.air)} bar air`;
     }
-    $('w-airbar').style.width = `${Math.round(ws.air / 3)}%`;
-    $('w-sub').textContent = ws.gas ? 'GAS. Keep moving.' : `${Math.round(ws.air)} bar air`;
+    const mb = $('mayday');
+    mb.disabled = !inside;
+    mb.classList.toggle('is-active', !!ws.mayday);
+    $('mayday-sub').textContent = !inside ? (ws.out ? `${wu.id} is out` : 'Crews not inside yet') : ws.mayday ? `Safest way out is on ${wu.id}'s watch` : `Show ${wu.id} the safest way out`;
   }
-  const mb = $('mayday'), inside = !!ws.fix?.inside && !ws.onEngine;
-  mb.disabled = !inside;
-  mb.classList.toggle('is-active', !!ws.mayday);
-  $('mayday-sub').textContent = !inside ? (ws.out ? `${wu.id} is out` : 'Available once crews are inside') : ws.mayday ? `Way out shown to ${wu.id}` : `Show ${wu.id} the safest way out`;
-
-  // banner
-  const bn = $('banner');
-  const f3 = actors.byId.F3;
-  if (state.localMaps) {
-    bn.hidden = false; bn.classList.remove('is-mayday');
-    bn.textContent = 'Without a shared frame, each drone keeps its own map. They sit up to two metres apart and must be merged before a crew can trust them.';
-  } else if (t >= T.mayday && t < T.f3Out && f3.route) {
-    bn.hidden = false; bn.classList.add('is-mayday');
-    bn.textContent = `Mayday from F3. The corridor behind them changed ${Math.max(1, Math.round((clockAt(t) - clockAt(T.rescan))))} s ago. Way out: north rooms, north stairs, entrance ${f3.route.exit}, ${Math.round(f3.route.length)} m.`;
-  } else if (t >= T.collapse && t < T.rescan) {
-    bn.hidden = false; bn.classList.remove('is-mayday');
-    bn.textContent = 'Ceiling failure on level 1. The map does not know yet: nobody has looked.';
-  } else bn.hidden = true;
 }
 
 // ---------- loop ----------
@@ -333,26 +397,39 @@ function resize() {
   renderer.setSize(w, h, false); composer.setSize(w, h);
   camera.aspect = w / h; camera.updateProjectionMatrix();
   actors.resize(w, h);
-  if (cloud) cloud.mat.uniforms.uScale.value = h * renderer.getPixelRatio() / (2 * Math.tan(camera.fov * Math.PI / 360));
+  segBox = null;
 }
 window.addEventListener('resize', resize);
 
-let lastNow = performance.now(), wall = 0;
+let lastNow = performance.now(), wall = 0, started = false;
 function frame(now) {
   const dt = Math.min(0.1, (now - lastNow) / 1000); lastNow = now; wall += dt;
-  if (state.playing) {
-    state.t += dt * state.speed;
+  const introNow = inIntro(), c = introNow ? INTRO[state.ch] : null;
+  if (!introNow && state.playing) {
+    state.t += dt;
     if (state.t >= TOTAL) { state.t = TOTAL; setPlaying(false); }
   }
   const t = state.t;
-  state.drift += ((state.localMaps ? 1 : 0) - state.drift) * (1 - Math.exp(-dt * 4));
-  state.xray += (state.xrayGoal - state.xray) * (1 - Math.exp(-dt * 2.5));
-  if (document.activeElement !== $('xray')) $('xray').value = Math.round(state.xray * 100);
+  state.drift = ease(state.drift, state.localMaps ? 1 : 0, dt, 3);
+  state.xray = ease(state.xray, state.xrayGoal, dt, 2.5);
+  // The world: dark while nothing is known, grey once scanned, dimmed behind text.
+  const base = isScan ? 0.82 : 0.8;
+  state.gain = ease(state.gain, introNow ? (c.kind === 'story' ? 0.16 : c.kind === 'idea' ? 0.3 : 0.5) * base : base * (1 - 0.6 * state.drift), dt, 3);
+  state.reveal = ease(state.reveal, introNow ? 1 : 0, dt, 4);
+  look.uGain.value = state.gain; look.uRevealAll.value = state.reveal; look.uTime.value = t;
   site.setShellOpacity(1 - 0.9 * state.xray);
-  site.interior.userData.setReveal(smooth(41, 58, t) * Math.min(1, state.xray * 1.6 + 0.25), state.cut);
-  const u = cloud.mat.uniforms;
-  u.uTime.value = t; u.uDrift.value = state.drift; u.uShellFade.value = state.xray; u.uCutY.value = state.cut >= 2 ? 99 : (state.cut + 1) * 4 - 0.4;
-  u.uScale.value = canvas.clientHeight * renderer.getPixelRatio() / (2 * Math.tan(camera.fov * Math.PI / 360));
+  site.interior.userData.setReveal(introNow ? 0 : smooth(T.doorAnchor + 1, T.doorAnchor + 18, t) * Math.min(1, state.xray * 1.6 + 0.25), state.cut);
+  if (cloud) {
+    const u = cloud.mat.uniforms, showMap = !introNow || c.kind === 'idea';
+    cloud.points.visible = showMap;
+    u.uTime.value = introNow ? T.collapse - 0.5 : t; u.uDrift.value = state.drift;
+    u.uShellFade.value = introNow ? 0 : state.xray; u.uCutY.value = state.cut >= 2 ? 99 : (state.cut + 1) * 4 - 0.4;
+    u.uScale.value = canvas.clientHeight * renderer.getPixelRatio() / (2 * Math.tan(camera.fov * Math.PI / 360));
+  }
+  // Keep the building clear of the text: shifted right behind the intro, up during the demo.
+  const cw = canvas.clientWidth, chh = canvas.clientHeight, wide = cw > 860;
+  state.ox = ease(state.ox, introNow && wide ? -0.17 : 0, dt, 2.5); state.oy = ease(state.oy, introNow ? 0 : 0.13, dt, 2.5);
+  camera.setViewOffset(cw, chh, state.ox * cw, state.oy * chh, cw, chh);
   actors.update(t, dt, wall);
   if (phaseAt(t) === PHASES.length - 1) actors.showAllTracks();
   refreshUI(false);
@@ -363,14 +440,18 @@ function frame(now) {
 }
 
 function start(saved) {
-  if (typeof saved?.t === 'number') state.t = saved.t;
-  resize(); applyLayers();
-  actors.update(state.t, 0.2, 0);
-  refreshUI(true);
-  cam.tween = null; // first frame sits on the opening view
+  resize();
+  let ch = 0;
+  try { ch = +(sessionStorage.getItem('lotse-ch') || 0); } catch { /* storage not available */ }
+  if (typeof saved?.ch === 'number') ch = saved.ch;
+  actors.update(0, 0.2, 0);
+  go(ch);
+  if (ch >= N && typeof saved?.t === 'number') seek(saved.t);
+  cam.tween = null; started = true;
+  const first = ch < N ? { ...INTRO_CAM, orbit: 0.25 } : PHASES[ch - N].cam;
+  if (first.p) { camera.position.set(...first.p); controls.target.set(...first.t); if (first.orbit) { controls.autoRotate = true; controls.autoRotateSpeed = first.orbit; } }
   requestAnimationFrame(frame);
-  // Debug handle for screenshots and tuning.
-  window.lotse = { state, seek, setPlaying, select, setMode, camera, controls };
+  window.lotse = { state, go, seek, setPlaying, select, setLocal, camera, controls };
 }
-window.claude?.hot?.snapshot?.(() => ({ t: state.t }));
+window.claude?.hot?.snapshot?.(() => ({ t: state.t, ch: state.ch }));
 if (window.claude?.hot?.ready) window.claude.hot.ready(start); else start(window.claude?.hot?.data ?? {});
