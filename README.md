@@ -46,13 +46,29 @@ Keys: `←` `→` previous / next chapter (the demo steps sit between the intro 
 chapter), `D` drift comparison, `M` Mayday. Drag the timeline to scrub. Click a drone or
 firefighter to see how its position is held.
 
+## Present offline (Mac)
+
+`export/u-save.html` is the whole presentation in one file: code, fonts and photos inside, no
+internet needed.
+
+1. Copy `u-save.html` to the Mac and double-click it (Chrome or Safari).
+2. Press `P` for full screen (`Esc` leaves). The cursor hides after two seconds.
+3. `→` / `←` or a presenter clicker (Page Down / Page Up) moves between slides and demo steps.
+   `Space` starts the story timer, and plays / pauses the demo. `F` sets demo speed 1×, 1.5×, 2×.
+
+After changing anything, rebuild the file:
+
+```bash
+npm run export
+```
+
 ## Where to edit
 
 | What | File |
 | --- | --- |
 | Intro and closing text, numbers, team names and titles, assumptions, sources | `src/deck.js` |
-| Story photo, Enes' father (grey on the first slide, colour on the last) | `public/story/father.jpg` |
-| Team photos | `public/team/1.jpg` to `4.jpg` (square or portrait) |
+| Story photo, Enes' father (grey on the first slide, colour on the last) | `src/photos/father.jpg` |
+| Team photos | `src/photos/team-1.jpg` to `team-4.jpg` (4:5 portrait) |
 | The mission: flight paths, timings, hazards, step texts, cameras | `src/scenario.js` (`swarm()` for the film) |
 | Film-only visuals: city, hero drone, detections, station, pinned captions | `src/swarm.js` |
 | The scan | `public/site/hall.glb` |

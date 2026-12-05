@@ -382,8 +382,15 @@ window.addEventListener('keydown', (e) => {
   else if (k === 'ArrowLeft' || k === 'PageUp') { e.preventDefault(); step(-1); }
   else if (k.toLowerCase() === 'd') setLocal(!state.localMaps);
   else if (k.toLowerCase() === 'f') $('speed').click();
+  else if (k.toLowerCase() === 'p') { // present: full screen on / off
+    if (document.fullscreenElement) document.exitFullscreen?.(); else document.documentElement.requestFullscreen?.().catch(() => {});
+  }
   else if (k.toLowerCase() === 'm' && !FILM && !inIntro() && !$('mayday').disabled) $('mayday').click();
 });
+
+// full screen: hide the cursor when it has not moved for two seconds
+let idle = 0;
+window.addEventListener('mousemove', () => { document.body.classList.remove('no-cursor'); clearTimeout(idle); idle = setTimeout(() => { if (document.fullscreenElement) document.body.classList.add('no-cursor'); }, 2000); });
 
 // ---------- per-frame UI ----------
 function showBanner(text, tone) { const b = $('banner'); b.hidden = !text; if (text) { b.textContent = text; b.dataset.tone = tone; } }

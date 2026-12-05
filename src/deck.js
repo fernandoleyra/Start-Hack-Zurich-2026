@@ -2,23 +2,29 @@
 // INTRO is the order on stage before the demo, OUTRO is what closes it.
 //
 // Photos (4:5 portrait, shown in black and white):
-//   public/team/1.jpg to 4.jpg   the team, in the order of TEAM.members
-//   public/story/father.jpg      Enes' father, firefighter: the personal story, also on the closing slide
+//   src/photos/team-1.jpg to team-4.jpg   the team, in the order of TEAM.members
+//   src/photos/father.jpg                 Enes' father: the story slide (grey) and the close (colour)
 // Without a photo the card shows a placeholder.
+
+import team1 from './photos/team-1.jpg';
+import team2 from './photos/team-2.jpg';
+import team3 from './photos/team-3.jpg';
+import team4 from './photos/team-4.jpg';
+import father from './photos/father.jpg';
 
 export const BRAND = { name: 'u-save', event: 'START Hack 2026 × u-blox' };
 
 export const TEAM = {
   name: 'Team Basil',
   members: [
-    { name: 'Loris', title: 'Analyst', photo: './team/1.jpg' },
-    { name: 'Enes', title: 'Sales & GTM', photo: './team/2.jpg' },
-    { name: 'Constantin', title: 'R&D', photo: './team/3.jpg' },
-    { name: 'Fernando', title: 'Innovation', photo: './team/4.jpg' },
+    { name: 'Loris', title: 'Analyst', photo: team1 },
+    { name: 'Enes', title: 'Sales & GTM', photo: team2 },
+    { name: 'Constantin', title: 'R&D', photo: team3 },
+    { name: 'Fernando', title: 'Innovation', photo: team4 },
   ],
 };
 
-const STORY_PHOTO = { src: './story/father.jpg', alt: 'public/story/father.jpg', name: 'Önder Sarituc, 52' };
+const STORY_PHOTO = { src: father, alt: 'src/photos/father.jpg', name: 'Önder Sarituc, 52' };
 
 // Few words. The team tells the story; the screen only holds the facts.
 export const INTRO = [
