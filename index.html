@@ -24,6 +24,7 @@
   </header>
 
   <p id="banner" role="status" hidden></p>
+  <div id="tablet" aria-hidden="true"><span><i></i>Live · streamed from external station → Truck 2</span></div>
 
   <main id="intro" aria-live="polite"></main>
 
@@ -38,6 +39,8 @@
     <div data-panel="map" hidden>
       <p class="big mono"><span id="cov">0</span><small>%</small></p>
       <p class="cap" id="cov-cap">of the hall in the shared map</p>
+      <div class="covbar" id="cov-bar"></div>
+      <p class="covleg" id="cov-leg"></p>
       <p class="sensors"><span>Camera</span><span>Thermal</span><span>Radar</span></p>
       <div class="switch" role="group" aria-label="Positioning">
         <button type="button" id="mode-shared" class="is-on" aria-pressed="true">Known position</button>
@@ -65,6 +68,33 @@
         <p class="w-sub mono" id="w-sub"></p>
       </div>
       <button type="button" id="mayday"><b>Mayday</b><span id="mayday-sub"></span></button>
+    </div>
+    <div data-panel="track" hidden>
+      <p class="kick">Position tracking</p>
+      <dl class="trk">
+        <dt>Our tracking</dt><dd class="ok">● locked</dd>
+        <dt>Accuracy</dt><dd id="trk-acc"></dd>
+        <dt>GPS</dt><dd id="trk-gps" class="ok">● fix</dd>
+        <dt>Data link to station</dt><dd class="ok">● stable</dd>
+      </dl>
+      <svg id="trk-spark" viewBox="0 0 300 64" preserveAspectRatio="none" aria-hidden="true">
+        <line id="trk-door" x1="0" x2="0" y1="0" y2="64"/>
+        <polyline id="trk-gps-line" points=""/><polyline id="trk-our-line" points=""/>
+      </svg>
+      <p class="trk-leg"><span class="o">our tracking</span><span class="g">GPS</span></p>
+      <p class="note" id="trk-note"></p>
+    </div>
+    <div data-panel="drone" hidden><ol id="drone-list"></ol></div>
+    <div data-panel="detect" hidden>
+      <p class="kick">Thermal + radar · cross-checked</p>
+      <ul id="det-list"></ul>
+    </div>
+    <div data-panel="end" hidden>
+      <ul id="end-list">
+        <li data-tone="safe">Less risk for firefighters</li>
+        <li data-tone="mayday">Higher survival chance for people in need</li>
+        <li data-tone="fix">Optimal routes in and out, updated live</li>
+      </ul>
     </div>
     <div data-panel="replay" hidden>
       <ul id="replay-list"></ul>

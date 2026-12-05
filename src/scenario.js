@@ -5,6 +5,7 @@
 //   #hall     2: the scanned hall (photogrammetry), one level
 //   #mall     3: night rescue in a burning shopping mall, four colour-coded drones
 //   #rescue   4: the same rescue story inside the scanned hall
+//   (default) 5: the swarm film, after the storyboard video
 // The page picks one from the URL hash when it loads.
 
 export const PRODUCT = 'LOTSE';
@@ -553,10 +554,210 @@ function rescue() {
   };
 }
 
+
+// =====================================================================================
+// Scene 5: the swarm film. Ten chapters, shot for shot after the storyboard video:
+// incident, alarm, entry, the drone, shared map, detection, briefing, change, rescue, summary.
+// One level, seen mostly from above, so the map can be read like a plan.
+// =====================================================================================
+function swarm() {
+  // Three levels like the mall: garage (level 0), shops on levels 1 and 2.
+  const B = { hx: 28, hz: 12, floorH: 4.5, floors: 3 };
+  const Y = (l) => l * B.floorH;
+  const TOTAL = 92;
+  const T = {
+    launch: 8, onSite: 13, door: 18.5, mapStart: 33, mapDone: 46.5, heatSeen: 34, personSeen: 52, gasSeen: 1e9,
+    stairClear: 1e9, doorAnchor: 18, route: 56, anchors: 74, rescan: 69, engineArrives: 72,
+    collapse: 81.5, reach: 82.5, out: 85.6, mayday: 1e9, f3Out: 1e9, rescanClock: 440, collapseClock: 515,
+  };
+  const FLY = 2.6;
+  const HUB = [-280, 14, -40], STATION_FIRE = [-130, 0, 140], EXT = [-36, 0, 10];
+  const hub = (i) => [T.launch, HUB[0] + (i - 1.5) * 3, HUB[1] + 1, HUB[2] + (i % 2) * 3];
+  const lv = (l, pts) => at(Y(l) + FLY, pts);
+  const DRONES = [
+    { id: 'D1', role: 'Drone A · garage', anchorAt: T.anchors, anchorName: 'Garage, west stairs',
+      keys: [hub(0), [T.onSite, -36, 4, 1], [16, -35, FLY, 0.5], [T.door, -28, FLY, 0], [20.5, -24, FLY, 0], [33, -24, FLY, 0],
+        ...lv(0, [[35, -24, -5], [37.5, -12, -5], [40, 0, -5], [42, 12, -5], [44, 24, -5], [45.5, 24, 5], [47, 12, 5], [48.5, 0, 5], [50.5, 4, 7], [56, 4, 7], [74, -20, 2]])],
+      scans: [[T.mapStart, TOTAL, 6.5, 'int']] },
+    { id: 'D2', role: 'Drone B · level 1', anchorAt: T.anchors, anchorName: 'Level 1, west',
+      keys: [hub(1), [T.onSite, -6, Y(1) + 5, -16], [17, -6, Y(1) + 3, -14], [20, -6, Y(1) + FLY, -9.5], [33, -6, Y(1) + FLY, -9.5],
+        ...lv(1, [[35, -16, -9], [37, -24, -5], [39, -24, 6], [41, -12, 6], [43, 0, 8], [44.5, 12, 6], [46, 22, 6], [47.5, 22, -6], [49.5, -2, -9], [56, -2, -9], [74, -20, 0]])],
+      scans: [[T.mapStart, TOTAL, 6.5, 'int']] },
+    { id: 'D3', role: 'Drone C · level 2', anchorAt: T.anchors, anchorName: 'Level 2, south',
+      keys: [hub(2), [T.onSite, -12, Y(2) + 5, 16], [17, -12, Y(2) + 3, 14], [20, -12, Y(2) + FLY, 9], [33, -12, Y(2) + FLY, 9],
+        ...lv(2, [[35, -22, 9], [37, -24, 0], [39, -22, -9], [41, -12, -9], [43, -12, 5], [45, 0, 5], [47, 12, 5], [49.5, 15, 3], [56, 15, 3], [74, 8, 5]])],
+      scans: [[T.mapStart, TOTAL, 6.5, 'int']] },
+    { id: 'D4', role: 'Drone D · level 2', anchorAt: null, patrolFrom: 64, rescan: [T.rescan - 2, T.rescan + 3],
+      keys: [hub(3), [T.onSite, 34, Y(2) + 4, -5], [17, 33, Y(2) + FLY, -5], [20, 26, Y(2) + FLY, -5], [33, 26, Y(2) + FLY, -5],
+        ...lv(2, [[35, 22, -9], [37, 10, -9], [39, 0, -9], [41, 2, -5], [43, 12, -5], [45, 22, 1], [47, 25, 8], [49.5, 22, -8], [56, 22, -8],
+          [64, 0, -5], [67, 9, -5], [72, 12, -5], [75, 6, -5], [TOTAL, 2, -5]])],
+      scans: [[T.mapStart, TOTAL, 6.5, 'int']] },
+  ];
+  // the crew: in at the west door, up the west stairs, along level 2 to the person, down the east stairs, out
+  const f1 = [[72.6, -40, 0, 4], [74, -33, 0, 0.6], [75, -28, 0, 0], [76, -23, 0, 0], [77.6, -23, Y(2), 0.6], [78.2, -23, Y(2), 5], [79.2, -12, Y(2), 5],
+    [80, -2, Y(2), 5], [80.8, 8, Y(2), 5], [81.5, 16, Y(2), 5], [82.1, 21, Y(2), 3], [T.reach, 21, Y(2), 0.4], [T.reach + 0.6, 21, Y(2), 0.4],
+    [83.8, 24, Y(2), -5], [85, 24, 0, -5.4], [85.6, 31, 0, -5], [86.8, 36, 0, -5.5]];
+  const f2 = f1.map(([t, x, y, z]) => [t + 0.45, x - 0.4, y, z + 1]);
+  const f3 = f1.map(([t, x, y, z]) => [t + 0.9, x + 0.4, y, z - 1]);
+
+  // routing graph: the same corridors on every level, stairs west (lobby) and east (end of the north corridor)
+  const nodes = [], edges = [];
+  const k = (l, n) => `${l}:${n}`;
+  const PLAN = [['LW', -23, 0], ['TW', -23, -5], ['T1', -12, -5], ['T2', -2, -5], ['T3', 8, -5], ['T4', 16, -5], ['T5', 24, -5],
+    ['BW', -23, 5], ['B1', -12, 5], ['B2', -2, 5], ['B3', 8, 5], ['B4', 16, 5], ['B5', 21, 3]];
+  const bottom = 1.12; // slightly longer, so the north corridor is the first choice
+  for (let l = 0; l < B.floors; l++) {
+    for (const [n, x, z] of PLAN) nodes.push({ id: k(l, n), p: [x, Y(l), z] });
+    for (const [a2, b2, m] of [['LW', 'TW'], ['TW', 'T1'], ['T1', 'T2'], ['T2', 'T3'], ['T3', 'T4'], ['T4', 'T5'],
+      ['LW', 'BW', bottom], ['BW', 'B1', bottom], ['B1', 'B2', bottom], ['B2', 'B3', bottom], ['B3', 'B4', bottom], ['B4', 'B5', bottom]]) edges.push([k(l, a2), k(l, b2), m]);
+    if (l) edges.push([k(l - 1, 'LW'), k(l, 'LW'), 2], [k(l - 1, 'T5'), k(l, 'T5'), 2]);
+  }
+  nodes.push({ id: 'P', p: [21, Y(2), 0] }, { id: 'XA', p: [-32, 0, 0], exit: 'A' }, { id: 'XB', p: [32, 0, -5], exit: 'B' });
+  edges.push(['2:T5', 'P'], ['2:B5', 'P'], ['XA', '0:LW'], ['XB', '0:T5']);
+  const cut = (e, a2, b2) => (e.a === a2 && e.b === b2) || (e.a === b2 && e.b === a2);
+
+  const CANDIDATES = [
+    { id: 'c1', p: [-6, Y(1), -9], t: 48.6, check: [49.2, 51.6], by: ['D2'], verdict: 'person', label: 'Person · level 1 · alive · 88%' },
+    { id: 'c2', p: [14, Y(2), -9], t: 48.9, check: [49.6, 52.2], by: ['D4', 'D3'], verdict: 'reject', label: 'Hot pipe · rejected' },
+    { id: 'c3', p: [21, Y(2), 0], t: 49.2, check: [50, 52.6], by: ['D3', 'D4'], verdict: 'person', label: 'Person · level 2 · alive · 94%', target: true },
+    { id: 'c4', p: [6, 0, 9], t: 49.5, check: [50.4, 53], by: ['D1'], verdict: 'person', label: 'Person · garage · under debris · 71%' },
+  ];
+  const MALL = [0, 0, 0];
+  const TOP = Y(2) + 3;
+  const MARKS = [
+    ...[[-20, Y(2), -8], [12, Y(1), -8], [-6, 0, 8], [20, Y(2), 6]].map(([x, y, z]) => ({ t0: 0, t1: T.mapStart + 2, p: [x, y + 1, z], text: '?', cls: 'mark-q' })),
+    { t0: 8, t1: 12.5, p: [MALL[0], 4, MALL[2] - 18], text: 'Emergency call', cls: 'mark-alert' },
+    { t0: 8.4, t1: 12.5, p: [HUB[0] + 40, HUB[1] + 4, HUB[2] + 30], text: 'Drone swarm launched', cls: 'mark-info' },
+    { t0: T.onSite - 0.5, t1: 16, p: [MALL[0], 4, MALL[2] - 18], text: 'Drones on site', cls: 'mark-fix' },
+    { t0: 8, t1: 16, p: [HUB[0], 0, HUB[2] - 20], text: 'Drone hub', cls: 'mark-place' },
+    { t0: 8, t1: 16, p: [STATION_FIRE[0], 0, STATION_FIRE[2] + 22], text: 'Fire station', cls: 'mark-place' },
+    { t0: 8, t1: 16, p: [MALL[0], 0, MALL[2] + 24], text: 'Mall · 3 levels', cls: 'mark-place' },
+    { t0: 8.6, t1: 64, follow: 'E1', dy: 12, text: 'Fire brigade · en route', cls: 'mark-info', until: T.engineArrives },
+    { t0: 8.6, t1: 16, follow: 'E1', dy: 40, text: '?', cls: 'mark-q mark-q-big' },
+    { t0: 16.5, t1: 24, p: [-28, 0.2, 4.5], text: 'Door · concrete walls · no GPS · no line of sight', cls: 'mark-info' },
+    { t0: T.door, t1: 24, follow: 'D1', dy: 1.4, text: 'Seamless ✓ no dropout', cls: 'mark-fix' },
+    { t0: 36, t1: 48, p: [-27, Y(0) + 1.2, -12.6], text: 'Garage · drone A', cls: 'mark-place' },
+    { t0: 36, t1: 48, p: [-27, Y(1) + 1.2, -12.6], text: 'Level 1 · drone B', cls: 'mark-place' },
+    { t0: 36, t1: 48, p: [-27, Y(2) + 1.2, -12.6], text: 'Level 2 · drones C + D', cls: 'mark-place' },
+    { t0: T.mapDone, t1: 48, p: [0, TOP + 2, -13.5], text: 'Map complete · one coordinate system', cls: 'mark-fix' },
+    { t0: 58.5, t1: T.rescan, p: [-6, TOP, -6], text: 'Route in · level 2', cls: 'mark-safe' },
+    { t0: 60, t1: T.reach, p: [28, Y(1) + 2, -3], text: 'Way out · east stairs', cls: 'mark-safe' },
+    { t0: 66.5, t1: T.rescan + 2, p: [12, TOP + 1, -8], text: 'Δ vs. stored scan: structure moved', cls: 'mark-info' },
+    { t0: T.rescan + 1, t1: 76, p: [0, TOP, 7.6], text: 'New route', cls: 'mark-safe' },
+    { t0: T.reach - 0.4, t1: T.reach + 2.5, p: [21, TOP, 2.5], text: 'Person reached', cls: 'mark-safe' },
+    { t0: T.out - 0.4, t1: TOTAL, p: [33, 2, -8], text: 'Rescued · team safe', cls: 'mark-safe' },
+  ];
+  return {
+    key: 'swarm', label: 'Swarm', site: { kind: 'swarm' }, colors: BEAM_COLORS, beams: true, keepColors: true, lead: 'F1',
+    film2: true, fog: [500, 1500], pointSize: 0.105, noSchematic: true,
+    B, TOTAL, T, DRONES, HUB, STATION_FIRE, EXT, CANDIDATES, MARKS,
+    HERO: { p: [0, 160, 0], t: [24, 33] },
+    TRACK: { accuracy: '±2 cm', door: T.door },
+    DRONE_SPEC: [
+      { t: 24.6, h: 'Seamless tracking', s: 'Position to a few cm, indoors and outdoors, no dropouts' },
+      { t: 26.0, h: 'Cameras & sensors', s: 'Camera, thermal camera, radar, gas and temperature sensors' },
+      { t: 27.4, h: 'Data link', s: 'Sends everything back to the external station' },
+      { t: 28.8, h: 'Robust to heat', s: 'Heat-shielded body and a protective cage' },
+    ],
+    CREW: [
+      { id: 'F1', role: 'Rescue team', keys: f1, air0: 300, airRate: 2.2 },
+      { id: 'F2', role: 'Rescue team', keys: f2, air0: 300, airRate: 2.4 },
+      { id: 'F3', role: 'Rescue team', keys: f3, air0: 300, airRate: 2.6 },
+    ],
+    ENGINE: { id: 'E1', role: 'Truck 2', keys: [[T.launch, STATION_FIRE[0], 0, 160], [34, -40, 0, 160], [T.engineArrives, -40, 0, 4]] },
+    ENGINE_ARRIVAL_CLOCK: 447,
+    PHASES: [
+      { id: 'incident', t0: 0, t1: 8, clock: [0, 20], title: 'A shopping mall collapses and catches fire', short: 'Incident', xray: 0.3,
+        caps: [[0, 'Inside: unknown damage, smoke, people trapped.'], [4, 'Nobody knows what the inside looks like now.']],
+        pos: 'Three levels, no position, no map. This is every alarm today.',
+        cam: { p: [10, 44, 64], t: [0, 5, 0], p2: [8, 40, 58], t2: [0, 5, 0] } },
+      { id: 'alarm', t0: 8, t1: 16, clock: [20, 150], title: 'Drones launch together with the fire brigade', short: 'Alarm', xray: 0,
+        caps: [[8, 'Flying straight over traffic, the swarm arrives first.'], [12.5, 'The swarm is on site while the trucks are still en route.']],
+        pos: 'Outside, RTK GNSS: drones and trucks share one coordinate frame from the first second.',
+        cam: { p: [-170, 480, 130], t: [-170, 0, 32], p2: [-166, 445, 120], t2: [-166, 0, 30] } },
+      { id: 'entry', t0: 16, t1: 24, clock: [150, 190], title: 'Through the door: tracking stays seamless', short: 'Entry', panel: 'track', xray: 0.7,
+        caps: [[16, 'The drones fly in through doors and windows on every level…'], [19.6, '…and keep their position to a few cm: no dropout, no drift, data keeps flowing.']],
+        pos: 'Concrete walls, no GPS, no line of sight. The shared frame carries on inside.',
+        cam: { p: [-42, 12, 14], t: [-27, 2, 1], p2: [-37, 10, 11], t2: [-24, 2, 0.5] } },
+      { id: 'drone', t0: 24, t1: 33, clock: [190, 200], title: 'What every drone in the swarm needs', short: 'The drone', panel: 'drone', xray: 0.7,
+        caps: [[24, 'Small and many, but every single one precisely tracked and connected.']],
+        pos: 'Drones from partners (e.g. FireDrone). We build the shared brain.',
+        cam: { p: [1.6, 166.2, 7.8], t: [1.6, 160, 0], p2: [2.6, 165.6, 7], t2: [1.6, 160, 0] } },
+      { id: 'map', t0: 33, t1: 48, clock: [200, 300], title: 'Every drone writes into the same map', short: 'Shared map', panel: 'map', xray: 1,
+        caps: [[33, 'Every drone streams its scans live to the external station.'], [37.5, 'Garage, level 1, level 2: all scans land in one shared map, same grid, exact positions.'],
+          [43, 'No local maps, no merging, no drift: the map is the swarm’s shared brain.']],
+        pos: 'No drift, so nothing has to be merged, across all three levels.',
+        cam: { p: [-14, 50, 56], t: [-2, 5, 0], p2: [-8, 46, 52], t2: [-1, 5, 0] } },
+      { id: 'detect', t0: 48, t1: 56, clock: [300, 340], title: 'Thermal + radar, cross-checked from several views', short: 'Detection', panel: 'detect', xray: 1,
+        caps: [[48, 'Exact positions let several drones confirm the same spot.'], [52.4, 'Hot pipe vs. human body: only confirmed people get marked.']],
+        pos: 'A detection is only useful with coordinates, and a level.',
+        cam: { p: [14, 46, 50], t: [6, 5, 0], p2: [12, 43, 46], t2: [6, 5, 0] } },
+      { id: 'brief', t0: 56, t1: 64, clock: [340, 400], title: 'Firefighters arrive with a map, not blind', short: 'Briefing', panel: 'brief', tablet: true, xray: 1,
+        caps: [[56, 'Live on the crew’s tablet while they are still driving.'], [60, 'Best route in, safe way out: computed around fire and debris, up and down the stairs.']],
+        pos: 'Streamed from the external station to Truck 2.',
+        cam: { p: [0, 54, 58], t: [0, 5, 1], p2: [0, 52, 56], t2: [0, 5, 1] } },
+      { id: 'change', t0: 64, t1: 76, clock: [400, 470], title: 'Re-scanning reveals moving parts of the building', short: 'Change', panel: 'brief', xray: 1,
+        caps: [[64, 'A drone passes an already-scanned corridor on level 2 and compares it to the map.'], [T.rescan, 'Change detected → corridor flagged dangerous → route recalculated.']],
+        pos: 'Two scans can only be compared because both carry the same trusted position.',
+        cam: { p: [16, 38, 36], t: [8, 8, -2], p2: [8, 46, 46], t2: [3, 7, 0] } },
+      { id: 'rescue', t0: 76, t1: 86, clock: [470, 560], title: 'The team follows the live route', short: 'Rescue', panel: 'mayday', select: 'F1', xray: 1,
+        caps: [[76, 'Firefighters follow the updated route straight to the person on level 2.'], [T.collapse, 'The corridor that was flagged collapses: the team was never in it.'],
+          [T.reach + 0.8, 'In via the safe route, out via the east stairs to the nearest safe exit.']],
+        pos: 'The crew keep their position inside, on every level, in the same frame as the map.',
+        cam: { p: [-6, 50, 54], t: [0, 5, 0], p2: [2, 48, 52], t2: [2, 5, 0] } },
+      { id: 'summary', t0: 86, t1: TOTAL, clock: [560, 560], title: 'Shared-map drone swarm', short: 'Summary', panel: 'end', xray: 1,
+        caps: [[86, 'Prior information for rescuers, before and during the mission.']],
+        pos: '',
+        cam: { p: [0, 58, 64], t: [0, 5, 0], p2: [0, 55, 61], t2: [0, 5, 0] } },
+    ],
+    HAZARDS: [
+      { id: 'fire', kind: 'heat', level: 1, box: [-16, -3, -3.4, 3.4], t: 0, label: 'Fire · level 1' },
+      { id: 'rubble0', kind: 'collapse', level: 0, box: [1, 7, -6.5, 6.5], t: 4, label: 'Collapse · garage' },
+      { id: 'rubble1', kind: 'collapse', level: 1, box: [1, 7, -6.5, 6.5], t: 4, label: 'Collapse' },
+      { id: 'collapse', kind: 'collapse', level: 2, box: [9, 15, -6.4, -3.6], t: T.rescan, label: 'Danger · moving structure', t2: T.collapse, label2: 'Collapsed · route avoided' },
+    ],
+    FIRE_POS: [-9.5, Y(1) + 2, 0], COLLAPSE_BOX: [9, 15, -6.5, -3.5, Y(2), Y(2) + 4],
+    fireSize: 24, fireGlow: 3, noDroneTrails: true,
+    PERSON: { p: [21, Y(2), 0], t: T.personSeen + 0.6, rescued: T.reach, carriedBy: 'F1', label: 'Person · level 2 · alive · 94%' },
+    ENTRANCES: [
+      { id: 'A', name: 'Safe zone', p: [-28, 0, 0], axis: 'x', ok: true, t: 56, lab: [-33, 0.4, 3.2] },
+      { id: 'B', name: 'Safe zone', p: [28, 0, -5], axis: 'x', ok: true, t: 56, lab: [33, 0.4, -1.8] },
+    ],
+    BRIEFING: [
+      { t: 36, text: 'Fire on level 1, central atrium', src: 'D2 thermal', tone: 'heat' },
+      { t: 38, text: 'Collapse cuts garage and level 1 in two', src: 'D1 + D2 camera', tone: 'heat' },
+      { t: T.personSeen, text: 'Three people: level 2 east, level 1 north, garage under debris', src: 'thermal + radar', tone: 'fix' },
+      { t: T.personSeen, text: 'Hot pipe on level 2 rejected', src: 'D3 + D4', tone: 'gas' },
+      { t: T.rescan, text: 'Level 2 north corridor: moving structure, avoid', src: 'D4 re-scan', tone: 'heat' },
+    ],
+    PLAN: { from: T.route, until: T.out, untilIn: T.reach, inExit: 'A', outExit: 'B' },
+    WATCH_BRIEF: 'Follow the line.',
+    EVENTS: [
+      { t0: T.rescan + 1.5, t1: 76, tone: 'safe', text: 'Route update pushed to the team.' },
+    ],
+    GRAPH: {
+      nodes, edges,
+      penalty: () => 0,
+      // the collapse cuts the garage and level 1 in two; later the level 2 north corridor moves
+      blocked: (e, t) => (t >= 4 && [0, 1].some((l) => cut(e, k(l, 'T2'), k(l, 'T3')) || cut(e, k(l, 'B2'), k(l, 'B3'))))
+        || (t >= T.rescan && cut(e, '2:T3', '2:T4')),
+    },
+    INT_BAND: 2.2,
+    inside: (p) => Math.abs(p[0]) < B.hx && Math.abs(p[2]) < B.hz && p[1] < B.floors * B.floorH + 0.3,
+    doorDepth: (p) => Math.min(Math.hypot(p[0] + 28, p[2]), Math.hypot(p[0] - 28, p[2] + 5), B.hz - Math.abs(p[2]), B.hx - Math.abs(p[0])),
+    levelOf: (y) => Math.max(0, Math.min(B.floors - 1, Math.round((y - 0.4) / B.floorH))),
+    INTRO_CAM: { p: [36, 40, 58], t: [0, 5, 0] },
+  };
+}
+
 // ---------- selection ----------
 const hash = typeof location !== 'undefined' ? location.hash : '';
-export const SCENES = [['concept', 'Concept building'], ['hall', 'This hall'], ['mall', 'Mall rescue'], ['rescue', 'Hall rescue']];
-export const SCENE = hash.includes('concept') ? concept() : hash.includes('mall') ? mall() : hash.includes('rescue') ? rescue() : hall();
+// Only the swarm film is offered. The earlier versions stay reachable by URL hash:
+// #concept, #hall, #mall, #rescue.
+export const SCENES = [['swarm', 'Swarm']];
+const pick = { concept, hall, mall, rescue, swarm };
+const key = Object.keys(pick).find((k) => hash.replace('#', '') === k) || 'swarm';
+export const SCENE = pick[key]();
 export const DRONE_COLORS = SCENE.colors || DEFAULT_COLORS;
 export const {
   B, TOTAL, T, PHASES, DRONES, CREW, ENGINE, HAZARDS, PERSON, ENTRANCES, BRIEFING, GRAPH, EVENTS,

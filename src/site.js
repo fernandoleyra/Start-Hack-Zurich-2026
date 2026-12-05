@@ -127,6 +127,45 @@ function mallShell() {
 // ---------- schematic interior ----------
 export function interiorRects() {
   const walls = [], floors = [];
+  if (SCENE.site.kind === 'swarm') {
+    // Three levels. Garage on level 0 (columns, two stair cores); on levels 1 and 2 rooms north
+    // and south, a corridor along each, and the middle band: lobby, atrium, collapsed bay, east rooms.
+    const X = B.hx, Z = B.hz;
+    for (let l = 0; l < B.floors; l++) {
+      const y0 = l * B.floorH, y1 = y0 + 3.4;
+      // a wall from (x0,z0) to (x1,z1), axis aligned, with openings [centre, width]
+      const seg = (x0, z0, x1, z1, gaps = []) => {
+        const alongX = z0 === z1, a0 = alongX ? x0 : z0, a1 = alongX ? x1 : z1;
+        let cur = a0;
+        for (const [c, w] of [...gaps].sort((p, q) => p[0] - q[0])) {
+          if (c - w / 2 > cur) walls.push(alongX ? { x0: cur, z0, x1: c - w / 2, z1, y0, y1, l } : { x0, z0: cur, x1, z1: c - w / 2, y0, y1, l });
+          cur = c + w / 2;
+        }
+        if (a1 > cur) walls.push(alongX ? { x0: cur, z0, x1: a1, z1, y0, y1, l } : { x0, z0: cur, x1, z1: a1, y0, y1, l });
+      };
+      // outer walls with the openings the drones use
+      seg(-X, -Z, X, -Z, l === 1 ? [[-6, 3]] : []);
+      seg(-X, Z, X, Z, l === 2 ? [[-12, 3]] : []);
+      seg(-X, -Z, -X, Z, l === 0 ? [[0, 3.2]] : []);
+      seg(X, -Z, X, Z, l === 0 || l === 2 ? [[-5, 3.2]] : []);
+      // stair cores: west by the lobby, east at the end of the north corridor
+      seg(-26, 1.6, -20, 1.6); seg(-26, -1.6, -20, -1.6, [[-23, 1.6]]);
+      seg(21, -8, 27, -8); seg(21, -8, 21, -3.6, [[-5, 1.6]]);
+      if (l === 0) {
+        for (const x of [-16, -8, 0, 8, 16]) for (const z of [-6, 6]) { seg(x - 0.5, z, x + 0.5, z); seg(x, z - 0.5, x, z + 0.5); }
+      } else {
+        seg(-X, -6.5, X, -6.5, [[-23, 1.8], [-13, 1.8], [-3, 1.8], [7, 1.8], [16, 1.8], [24, 1.8]]);
+        for (const x of [-18, -8, 2, 12, 20]) seg(x, -Z, x, -6.5);
+        seg(-X, 6.5, X, 6.5, [[-24, 1.8], [-16, 1.8], [-8, 1.8], [0, 1.8], [8, 1.8], [16, 1.8], [24, 1.8]]);
+        for (const x of [-20, -12, -4, 4, 12, 20]) seg(x, 6.5, x, Z);
+        seg(-18, -3.5, X, -3.5, [[-10, 2], [24, 2]]);
+        seg(-18, 3.5, X, 3.5, [[-10, 2], [21, 2]]);
+        for (const x of [-18, 0, 8, 17]) seg(x, -3.5, x, 3.5, x === -18 ? [[0, 2]] : []);
+      }
+      floors.push({ y: y0 + 0.03, x0: -X, x1: X, z0: -Z, z1: Z, l });
+    }
+    return { walls, floors };
+  }
   if (SCENE.site.kind === 'mall') {
     // Level 0 is the parking garage; levels 1 and 2 are shops along a central concourse.
     for (let l = 0; l < B.floors; l++) {
@@ -199,7 +238,7 @@ function buildGround() {
   ground.rotation.x = -Math.PI / 2; ground.position.y = -0.02; g.add(ground);
   const grid = new THREE.GridHelper(400, 100, 0x3a3f45, 0x2a2e33);
   grid.material.transparent = true; grid.material.opacity = 0.55; grid.position.y = 0.01; g.add(grid);
-  if (SCENE.site.kind === 'scan') return g;
+  if (SCENE.site.kind === 'scan' || SCENE.site.kind === 'swarm') return g;
   if (SCENE.site.hub) {
     // the drone hub on a rooftop down the road
     const [hx, hh, hz] = SCENE.site.hub;

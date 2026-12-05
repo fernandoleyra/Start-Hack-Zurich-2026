@@ -27,14 +27,18 @@ npm run build
 2. **Demo** (the mission on a timeline). Every step has its own point of view: a drone, the engine, a firefighter's shoulder, a plan view. Drag to look around; the next step takes the camera back.
 3. **Close**: "So every rescuer comes home."
 
-Four scenes, chosen with the 1 to 4 picker at the top right or the URL hash:
+The demo is the swarm film (default): ten chapters after the storyboard video, in a three-level
+mall (garage, level 1, level 2). Incident, alarm (city view: hub, mall, fire station), entry
+through the door with live tracking, the drone and what it carries, four drones writing one
+shared map (one colour per drone), thermal + radar detection cross-checked by several drones,
+briefing on the tablet with route in and way out, re-scan that flags a moving corridor and
+reroutes, rescue, summary.
 
-1. `#concept`: the first version, a schematic three-level building.
-2. `#hall` (default): the photogrammetry scan of the hackathon hall, desaturated. It stays dark until a drone has seen it.
-3. `#mall`: the rescue story. Night, a burning mall with one wing down, four drones with one scan colour each,
-   one shared map, a person found, a green route on the tablet, a re-scan that flags a corridor before it falls,
-   the crew guided on their visor, the survivor carried out.
-4. `#rescue`: the same rescue story inside the scanned hall.
+Earlier versions are hidden from the interface but still open by URL hash:
+`#concept`, `#hall`, `#mall`, `#rescue`.
+
+The slides use one screen-relative unit (`--u` in `src/style.css`), so they fill laptops,
+phones in either orientation and projectors (4:3, 16:9, 4K) without separate layouts.
 
 Keys: `←` `→` previous / next chapter (the demo steps sit between the intro and the close), `Space` play / pause (starts the 20 s timer on the story
 chapter), `D` drift comparison, `M` Mayday. Drag the timeline to scrub. Click a drone or
@@ -47,7 +51,8 @@ firefighter to see how its position is held.
 | Intro and closing text, numbers, team names and titles, assumptions, sources | `src/deck.js` |
 | Personal story photo (also on the closing slide) | `public/story/dad.jpg` |
 | Team photos | `public/team/1.jpg` to `4.jpg` (square or portrait) |
-| The mission: flight paths, timings, hazards, step texts, cameras | `src/scenario.js` |
+| The mission: flight paths, timings, hazards, step texts, cameras | `src/scenario.js` (`swarm()` for the film) |
+| Film-only visuals: city, hero drone, detections, station, pinned captions | `src/swarm.js` |
 | The scan | `public/site/hall.glb` |
 | Look and layout | `src/style.css` |
 

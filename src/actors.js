@@ -74,7 +74,7 @@ export function createActors(scene, labelRoot, renderer) {
     beam.geometry.translate(0, -0.5, 0); beam.visible = false;
     g.add(body, arms, halo, plumb, ring, sweep, beam); g.renderOrder = 6; groups.units.add(g);
     units.push({ ...d, kind: 'drone', index: i, color: DRONE_COLORS[i], tint, g, body, arms, halo, plumb, ring, sweep, beam, p: [0, 0, 0],
-      lab: label('tag-drone', d.id), trail: trail(d.keys, tint, SCENE.beams ? 1.6 : 1, d.keys[1][0] - 0.5, 0.3), enteredAt: null, state: {} });
+      lab: label('tag-drone', d.id), trail: trail(d.keys, tint, SCENE.beams ? 1.6 : 1, d.keys[1][0] - 0.5, SCENE.noDroneTrails ? 0 : 0.3), enteredAt: null, state: {} });
   });
 
   CREW.forEach((c) => {
@@ -119,7 +119,7 @@ export function createActors(scene, labelRoot, renderer) {
     const lab = label(`tag-haz tag-${h.kind}`, h.label); lab.p.set((x0 + x1) / 2, y0 + 3.6, (z0 + z1) / 2);
     return { ...h, g, fill, wire, lab };
   });
-  const fireGlow = sprite(C.heat, 14); fireGlow.position.set(...FIRE_POS); groups.hazards.add(fireGlow);
+  const fireGlow = sprite(C.heat, SCENE.fireSize || 14); fireGlow.position.set(...FIRE_POS); groups.hazards.add(fireGlow);
   const fireLight = new THREE.PointLight(C.heat, 0, 60, 1.6); fireLight.position.set(FIRE_POS[0], FIRE_POS[1], FIRE_POS[2] + (B.floors > 1 ? 5.5 : 0)); scene.add(fireLight);
 
   const person = new THREE.Group();
@@ -150,11 +150,12 @@ export function createActors(scene, labelRoot, renderer) {
   // ----- way out -----
   const routes = new Map(); // id -> { line, sig }
   const routeMat = fat(C.safe, 5, { opacity: 0.95, dashed: true });
-  function setRoute(id, r) {
+  const routeSolid = fat(C.safe, 5, { opacity: 0.95 });
+  function setRoute(id, r, mat = routeMat) {
     let slot = routes.get(id);
     if (!r) { if (slot) { scene.remove(slot.line); slot.line.geometry.dispose(); routes.delete(id); } return; }
     const flat = []; for (const p of r.points) flat.push(p[0], p[1] + 0.35, p[2]);
-    if (!slot) { slot = { line: new Line2(new LineGeometry(), routeMat) }; slot.line.renderOrder = 7; slot.line.frustumCulled = false; scene.add(slot.line); routes.set(id, slot); }
+    if (!slot) { slot = { line: new Line2(new LineGeometry(), mat) }; slot.line.renderOrder = 7; slot.line.frustumCulled = false; scene.add(slot.line); routes.set(id, slot); }
     slot.line.geometry.dispose(); slot.line.geometry = new LineGeometry(); slot.line.geometry.setPositions(flat);
     slot.line.computeLineDistances();
   }
@@ -276,7 +277,7 @@ export function createActors(scene, labelRoot, renderer) {
         if (h.label2) h.lab.el.textContent = t >= h.t2 ? h.label2 : h.label;
       }
       const fireK = Math.min(1, 0.55 + t / 160);
-      fireGlow.material.opacity = (0.13 + 0.04 * Math.sin(wall * 7) + 0.03 * Math.sin(wall * 13)) * fireK;
+      fireGlow.material.opacity = (0.13 + 0.04 * Math.sin(wall * 7) + 0.03 * Math.sin(wall * 13)) * fireK * (SCENE.fireGlow || 1);
       fireLight.intensity = 180 * fireK * (0.8 + 0.2 * Math.sin(wall * 9));
 const carrier = PERSON.carriedBy && t >= PERSON.rescued ? byId[PERSON.carriedBy] : null;
       const pOn = t >= PERSON.t && (t < PERSON.rescued || !!carrier) && api.cut >= 2;
@@ -286,7 +287,7 @@ const carrier = PERSON.carriedBy && t >= PERSON.rescued ? byId[PERSON.carriedBy]
       const beat = (wall * 0.9) % 1; // pulsing marker
       person.userData.ring.scale.setScalar(SCENE.beams ? 0.6 + beat * 2.4 : 1 + 0.25 * Math.sin(wall * 4));
       person.userData.ring.material.opacity = SCENE.beams ? 0.9 * (1 - beat) : 0.8;
-      for (const d of doors) { const on = t >= d.t; d.frame.visible = on; d.lab.show = on; d.lab.el.textContent = `Entrance ${d.id}`; }
+      for (const d of doors) { const on = t >= d.t; d.frame.visible = on; d.lab.show = on; d.lab.el.textContent = d.name || `Entrance ${d.id}`; }
 
       // ways out (recomputed a few times per second: cheap, and it follows the map)
       routeClock += realDt;
@@ -304,8 +305,14 @@ const carrier = PERSON.carriedBy && t >= PERSON.rescued ? byId[PERSON.carriedBy]
       const plan = SCENE.PLAN;
       if (routeClock === 0) {
         const on = !!plan && t >= plan.from && t < plan.until && !api.intro;
-        api.plan = plan && t >= plan.from ? routeOut(PERSON.p, t) : null;
+        api.plan = plan && t >= plan.from ? routeOut(PERSON.p, t, plan.outExit) : null;
         setRoute('plan', on ? api.plan : null);
+        if (plan?.inExit) {
+          // the way in: from the entrance to the person, drawn solid
+          const inOn = t >= plan.from && t < plan.untilIn && !api.intro;
+          api.planIn = t >= plan.from ? routeOut(PERSON.p, t, plan.inExit) : null;
+          setRoute('planIn', inOn ? api.planIn : null, routeSolid);
+        }
       }
       routeMat.dashOffset = -wall * 2.2;
     },

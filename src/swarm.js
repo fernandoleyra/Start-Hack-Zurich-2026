@@ -1,0 +1,286 @@
+// Visuals that only the swarm film needs: the city for the alarm shot, the mall's outer
+// walls, the external station and its data links, the hero drone with its callouts,
+// cross-checked detections, safe zones and the captions pinned in the scene.
+// Everything is a function of demo time t, like the rest of the mission.
+import * as THREE from 'three';
+import { Line2 } from 'three/examples/jsm/lines/Line2.js';
+import { LineGeometry } from 'three/examples/jsm/lines/LineGeometry.js';
+import { LineMaterial } from 'three/examples/jsm/lines/LineMaterial.js';
+import { SCENE, B, T, DRONES, DRONE_COLORS, ENGINE, posAt } from './scenario.js';
+import { desaturate } from './site.js';
+
+const C = { fix: '#62d6ea', heat: '#ff6a3d', gas: '#f0c63a', safe: '#6fe08a', mayday: '#ff3347', bone: '#e9e6df', ash: '#9da1a3' };
+const rng = (seed) => { let s = seed; return () => ((s = (s * 16807) % 2147483647) - 1) / 2147483646; };
+const inWin = (t, a, b) => t >= a && t < b;
+
+function glowTexture() {
+  const c = document.createElement('canvas'); c.width = c.height = 64;
+  const g = c.getContext('2d'), gr = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+  gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.3, 'rgba(255,255,255,.45)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
+  g.fillStyle = gr; g.fillRect(0, 0, 64, 64);
+  return new THREE.CanvasTexture(c);
+}
+
+export function createSwarm(scene, labelRoot, actors) {
+  const root = new THREE.Group(); scene.add(root);
+  const fx = new THREE.Group(); scene.add(fx); // everything hidden behind the intro text
+  const glow = glowTexture();
+  const lineMats = [];
+  const sprite = (color, size, opacity = 0.9) => {
+    const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: glow, color, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity }));
+    s.scale.setScalar(size); return s;
+  };
+  const basic = (color, opacity = 1) => new THREE.MeshBasicMaterial({ color, transparent: opacity < 1, opacity, depthWrite: opacity >= 1, side: THREE.DoubleSide });
+
+  // ---------- labels pinned in the scene ----------
+  const labels = [];
+  function label(cls, text) {
+    const el = document.createElement('span');
+    el.className = `tag ${cls}`; el.textContent = text; el.hidden = true;
+    labelRoot.appendChild(el);
+    const l = { el, p: new THREE.Vector3(), show: false, dy: -8 };
+    labels.push(l); return l;
+  }
+
+  // ---------- the city (alarm shot) ----------
+  const city = new THREE.Group(); root.add(city);
+  const blockMat = desaturate(new THREE.MeshStandardMaterial({ color: '#5d5952', roughness: 1 }));
+  const roadMat = new THREE.MeshBasicMaterial({ color: '#16181b' });
+  const ROADS_X = [-340, -220, -40, 50, 140], ROADS_Z = [-140, -80, 40, 160, 240];
+  const W = 10;
+  for (const x of ROADS_X) { const m = new THREE.Mesh(new THREE.PlaneGeometry(W, 380), roadMat); m.rotation.x = -Math.PI / 2; m.position.set(x, 0.02, 50); city.add(m); }
+  for (const z of ROADS_Z) { const m = new THREE.Mesh(new THREE.PlaneGeometry(480, W), roadMat); m.rotation.x = -Math.PI / 2; m.position.set(-100, 0.03, z); city.add(m); }
+  const r = rng(17);
+  for (let i = 0; i < ROADS_X.length - 1; i++) for (let j = 0; j < ROADS_Z.length - 1; j++) {
+    const x0 = ROADS_X[i] + 9, x1 = ROADS_X[i + 1] - 9, z0 = ROADS_Z[j] + 9, z1 = ROADS_Z[j + 1] - 9;
+    const isMall = x0 < 0 && x1 > 0 && z0 < 0 && z1 > 0;
+    const isHub = x0 < SCENE.HUB[0] && x1 > SCENE.HUB[0] && z0 < SCENE.HUB[2] && z1 > SCENE.HUB[2];
+    const isStation = x0 < SCENE.STATION_FIRE[0] && x1 > SCENE.STATION_FIRE[0] && z0 < SCENE.STATION_FIRE[2] && z1 > SCENE.STATION_FIRE[2];
+    if (isMall) continue;
+    const nx = Math.max(1, Math.round((x1 - x0) / 34)), nz = Math.max(1, Math.round((z1 - z0) / 30));
+    for (let a = 0; a < nx; a++) for (let b = 0; b < nz; b++) {
+      const cx = x0 + (a + 0.5) * (x1 - x0) / nx, cz = z0 + (b + 0.5) * (z1 - z0) / nz;
+      if ((isHub && Math.hypot(cx - SCENE.HUB[0], cz - SCENE.HUB[2]) < 26) || (isStation && Math.hypot(cx - SCENE.STATION_FIRE[0], cz - SCENE.STATION_FIRE[2]) < 26)) continue;
+      const w = (x1 - x0) / nx - 6 - r() * 6, d = (z1 - z0) / nz - 6 - r() * 6, h = 5 + r() * 14;
+      const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), blockMat); m.position.set(cx, h / 2, cz); city.add(m);
+    }
+  }
+  // drone hub: a roof with a landing pad
+  {
+    const [hx, hh, hz] = SCENE.HUB;
+    const blk = new THREE.Mesh(new THREE.BoxGeometry(24, hh, 20), blockMat); blk.position.set(hx, hh / 2, hz); city.add(blk);
+    const pad = new THREE.Mesh(new THREE.RingGeometry(5, 5.8, 48), basic(C.fix)); pad.rotation.x = -Math.PI / 2; pad.position.set(hx, hh + 0.06, hz); city.add(pad);
+    const box = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(24, hh, 20)), new THREE.LineBasicMaterial({ color: C.fix, transparent: true, opacity: 0.7 }));
+    box.position.copy(blk.position); city.add(box);
+  }
+  // fire station
+  {
+    const [sx, , sz] = SCENE.STATION_FIRE;
+    const blk = new THREE.Mesh(new THREE.BoxGeometry(28, 8, 20), blockMat); blk.position.set(sx, 4, sz); city.add(blk);
+    const box = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(28, 8, 20)), new THREE.LineBasicMaterial({ color: C.heat, transparent: true, opacity: 0.8 }));
+    box.position.copy(blk.position); city.add(box);
+  }
+  // the truck's progress along the road: a heat-coloured line behind it
+  const truckKeys = ENGINE.keys, truckPts = [];
+  for (let t = truckKeys[0][0]; t <= truckKeys[truckKeys.length - 1][0] + 0.01; t += 0.25) { const p = posAt(truckKeys, t, [0, 0, 0]); truckPts.push(p[0], 0.4, p[2]); }
+  const truckMat = new LineMaterial({ color: C.heat, linewidth: 4, transparent: true, opacity: 0.9, depthWrite: false }); lineMats.push(truckMat);
+  const truckGeo = new LineGeometry(); truckGeo.setPositions(truckPts);
+  const truckLine = new Line2(truckGeo, truckMat); truckLine.frustumCulled = false; fx.add(truckLine);
+  // emergency call: a ring pulsing round the mall
+  const callRing = new THREE.Mesh(new THREE.RingGeometry(1, 1.06, 96), basic(C.heat, 0.8)); callRing.rotation.x = -Math.PI / 2; callRing.position.y = 0.5; fx.add(callRing);
+
+  // ---------- the mall: floor slab and outer walls (known before any scan) ----------
+  const mall = new THREE.Group(); root.add(mall);
+  const slab = new THREE.Mesh(new THREE.PlaneGeometry(B.hx * 2, B.hz * 2), new THREE.MeshBasicMaterial({ color: '#16191c' }));
+  slab.rotation.x = -Math.PI / 2; slab.position.y = 0.015; mall.add(slab);
+  // the shell: solid from outside before anyone knows the inside, see-through once mapped
+  const HT = B.floors * B.floorH;
+  const wallMat = desaturate(new THREE.MeshStandardMaterial({ color: '#8d8a84', roughness: 1, transparent: true }));
+  const wall = (x0, z0, x1, z1) => {
+    const len = Math.hypot(x1 - x0, z1 - z0), m = new THREE.Mesh(new THREE.BoxGeometry(len, HT, 0.45), wallMat);
+    m.position.set((x0 + x1) / 2, HT / 2, (z0 + z1) / 2); m.rotation.y = -Math.atan2(z1 - z0, x1 - x0); m.renderOrder = 1; mall.add(m);
+  };
+  // storey lines and faint slabs, so the three levels read even before they are scanned
+  const storeyMat = new THREE.LineBasicMaterial({ color: C.ash, transparent: true, opacity: 0.55 });
+  const slabMat = new THREE.MeshBasicMaterial({ color: '#2a2e33', transparent: true, opacity: 0.18, depthWrite: false, side: THREE.DoubleSide });
+  for (let l = 1; l <= B.floors; l++) {
+    const y = l * B.floorH;
+    const ring = new THREE.LineLoop(new THREE.BufferGeometry().setFromPoints([[-B.hx, -B.hz], [B.hx, -B.hz], [B.hx, B.hz], [-B.hx, B.hz]].map(([x, z]) => new THREE.Vector3(x, y, z))), storeyMat);
+    mall.add(ring);
+    if (l < B.floors) { const s2 = new THREE.Mesh(new THREE.PlaneGeometry(B.hx * 2, B.hz * 2), slabMat); s2.rotation.x = -Math.PI / 2; s2.position.y = y - 0.02; mall.add(s2); }
+  }
+  wall(-B.hx, -B.hz, B.hx, -B.hz); wall(-B.hx, B.hz, B.hx, B.hz);
+  wall(-B.hx, -B.hz, -B.hx, -1.6); wall(-B.hx, 1.6, -B.hx, B.hz);
+  wall(B.hx, -B.hz, B.hx, -6.6); wall(B.hx, -3.4, B.hx, B.hz);
+
+  // ---------- external station: everything the drones measure is streamed here ----------
+  const EXT = new THREE.Vector3(...SCENE.EXT);
+  const station = new THREE.Group(); station.position.copy(EXT); fx.add(station);
+  {
+    const box = new THREE.Mesh(new THREE.BoxGeometry(3, 1.6, 2.2), new THREE.MeshStandardMaterial({ color: '#c9ccce', roughness: 0.8 })); box.position.y = 0.8;
+    const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 3, 8), basic(C.bone)); mast.position.y = 3;
+    const tip = sprite(C.fix, 2.4); tip.position.y = 4.5;
+    station.add(box, mast, tip);
+  }
+  const stationRing = new THREE.Mesh(new THREE.RingGeometry(1, 1.12, 48), basic(C.fix, 0.6)); stationRing.rotation.x = -Math.PI / 2; stationRing.position.y = 0.1; station.add(stationRing);
+  const stationLab = label('tag-place mark-station', 'External station'); stationLab.p.set(EXT.x, 0, EXT.z + 2.8); stationLab.dy = 18;
+  const linkGeo = new THREE.BufferGeometry();
+  linkGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(DRONES.length * 6), 3));
+  const linkCol = new Float32Array(DRONES.length * 6);
+  DRONES.forEach((d, i) => { const c = new THREE.Color(DRONE_COLORS[i]); for (let k = 0; k < 2; k++) linkCol.set([c.r, c.g, c.b], i * 6 + k * 3); });
+  linkGeo.setAttribute('color', new THREE.BufferAttribute(linkCol, 3));
+  const links = new THREE.LineSegments(linkGeo, new THREE.LineBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.45, depthWrite: false }));
+  links.frustumCulled = false; fx.add(links);
+
+  // ---------- safe zones at both doors ----------
+  const zones = SCENE.ENTRANCES.map((e) => {
+    const g = new THREE.Group(); g.position.set(e.p[0] + Math.sign(e.p[0]) * 4.6, 0.06, e.p[2]);
+    const fill = new THREE.Mesh(new THREE.PlaneGeometry(5, 5), basic(C.safe, 0.14)); fill.rotation.x = -Math.PI / 2;
+    const edge = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(5, 0.01, 5)), new THREE.LineBasicMaterial({ color: C.safe }));
+    g.add(fill, edge); fx.add(g); return g;
+  });
+
+  // ---------- detections: candidates seen by several drones ----------
+  const dashMat = new THREE.LineDashedMaterial({ color: C.gas, dashSize: 0.6, gapSize: 0.45, transparent: true, opacity: 0.85, depthWrite: false });
+  const cands = SCENE.CANDIDATES.map((c) => {
+    const g = new THREE.Group(); g.position.set(c.p[0], c.p[1] + 0.3, c.p[2]); fx.add(g);
+    const halo = sprite('#ffb347', 5, 0.8); halo.position.y = 0.6;
+    const ring = new THREE.Mesh(new THREE.RingGeometry(1.4, 1.55, 40), basic(C.gas, 0.8)); ring.rotation.x = -Math.PI / 2;
+    const mark = new THREE.Group();
+    if (c.verdict === 'person' && !c.target) {
+      const m = new THREE.Mesh(new THREE.OctahedronGeometry(0.5), basic('#ffffff')); m.position.y = 1;
+      const s = sprite('#ffffff', 3); s.position.y = 1; mark.add(m, s);
+    } else if (c.verdict === 'reject') {
+      for (const a of [Math.PI / 4, -Math.PI / 4]) { const bar = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.12, 0.25), basic(C.ash)); bar.rotation.y = a; bar.position.y = 0.4; mark.add(bar); }
+    }
+    g.add(halo, ring, mark);
+    const lines = c.by.map(() => { const geo = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3(0, 0, 1)]); const l = new THREE.Line(geo, dashMat); l.frustumCulled = false; fx.add(l); return l; });
+    const lab = label(c.verdict === 'reject' ? 'tag-haz mark-reject' : 'tag-haz tag-person', c.label); lab.p.set(c.p[0], c.p[1] + 2.8, c.p[2]);
+    return { ...c, g, halo, ring, mark, lines, lab };
+  });
+
+  // ---------- the hero drone: what every drone in the swarm carries ----------
+  const hero = new THREE.Group(); hero.position.set(...SCENE.HERO.p); fx.add(hero);
+  const callouts = [];
+  {
+    const shell = new THREE.MeshStandardMaterial({ color: '#d9dcdf', roughness: 0.55, metalness: 0.1 });
+    const dark = new THREE.MeshStandardMaterial({ color: '#3a3e43', roughness: 0.7 });
+    const body = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.42, 1.05), shell); hero.add(body);
+    const plate = new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.06, 0.8), dark); plate.position.y = 0.24; hero.add(plate);
+    const rotors = [];
+    for (const [sx, sz] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) {
+      const x = sx * 1.3, z = sz * 1.3;
+      const arm = new THREE.Mesh(new THREE.BoxGeometry(1.75, 0.12, 0.16), dark); arm.position.set(x / 2, 0, z / 2); arm.rotation.y = -Math.atan2(z, x); hero.add(arm);
+      const motor = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.15, 0.24, 16), dark); motor.position.set(x, 0.08, z); hero.add(motor);
+      const guard = new THREE.Mesh(new THREE.TorusGeometry(0.78, 0.035, 8, 48), basic(C.fix)); guard.rotation.x = Math.PI / 2; guard.position.set(x, 0.12, z); hero.add(guard);
+      const blades = new THREE.Group(); blades.position.set(x, 0.24, z);
+      for (const a of [0, Math.PI / 2]) { const b = new THREE.Mesh(new THREE.BoxGeometry(1.36, 0.02, 0.1), basic(C.bone, 0.85)); b.rotation.y = a; blades.add(b); }
+      hero.add(blades); rotors.push(blades);
+    }
+    hero.userData.rotors = rotors;
+    // protective cage: a rounded box of rails around everything
+    const cagePts = (y) => {
+      const pts = [], R = 0.9, hx = 2.25 - R, hz = 2.25 - R;
+      for (const [cx, cz, a0] of [[hx, hz, 0], [-hx, hz, Math.PI / 2], [-hx, -hz, Math.PI], [hx, -hz, Math.PI * 1.5]]) for (let i = 0; i <= 8; i++) { const a = a0 + (i / 8) * Math.PI / 2; pts.push(new THREE.Vector3(cx + Math.cos(a) * R, y, cz + Math.sin(a) * R)); }
+      pts.push(pts[0].clone()); return pts;
+    };
+    for (const y of [-0.3, 0.45]) hero.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(cagePts(y)), new THREE.LineBasicMaterial({ color: C.ash, transparent: true, opacity: 0.8 })));
+    // camera, sensors, antenna, positioning module
+    const cam = new THREE.Mesh(new THREE.SphereGeometry(0.2, 20, 14), basic(C.fix)); cam.position.set(0, 0, 0.6); hero.add(cam);
+    const thermal = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.14, 0.16), basic(C.heat)); thermal.position.set(-0.35, -0.24, 0.48); hero.add(thermal);
+    const radar = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.14, 0.16), basic('#b48cf2')); radar.position.set(0.35, -0.24, 0.48); hero.add(radar);
+    const gas = new THREE.Mesh(new THREE.SphereGeometry(0.11, 12, 10), basic(C.gas)); gas.position.set(-0.86, 0.05, 0.2); hero.add(gas);
+    const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.55, 8), basic(C.bone)); mast.position.set(0.3, 0.5, -0.3); hero.add(mast);
+    const tip = sprite(C.fix, 0.6); tip.position.set(0.3, 0.8, -0.3); hero.add(tip);
+    const pos = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.08, 0.34), basic(C.safe)); pos.position.set(-0.3, 0.3, -0.2); hero.add(pos);
+    const parts = [[-0.3, 0.42, -0.2], [0, 0.05, 0.75], [0.3, 0.9, -0.3], [2.3, 0.1, 0.9]];
+    (SCENE.DRONE_SPEC || []).forEach((sp, i) => {
+      const l = label('mark-call', String(i + 1)); l.local = new THREE.Vector3(...parts[i]); l.t = sp.t; callouts.push(l);
+    });
+  }
+
+  // ---------- captions pinned in the scene ----------
+  const marks = (SCENE.MARKS || []).map((m) => ({ ...m, lab: label(`mark ${m.cls}`, m.text) }));
+
+  const tmp = new THREE.Vector3(), dpos = [0, 0, 0], v = new THREE.Vector3();
+  return {
+    update(t, dt, wall, intro, xray = 0) {
+      fx.visible = !intro;
+      wallMat.opacity = 1 - 0.86 * xray; wallMat.depthWrite = xray < 0.05;
+      // alarm: pulse and the truck's road so far
+      const call = inWin(t, 8, 12.5);
+      callRing.visible = call;
+      if (call) { const k = ((t - 8) * 0.9) % 1; callRing.scale.setScalar(22 + k * 40); callRing.material.opacity = 0.8 * (1 - k); }
+      const tk = Math.max(0, Math.min(truckPts.length / 3 - 1, Math.floor((t - truckKeys[0][0]) / 0.25)));
+      truckLine.visible = t >= truckKeys[0][0] && t < 76; truckLine.geometry.instanceCount = tk;
+      // external station and its live links
+      const live = t >= T.mapStart;
+      station.visible = live; stationLab.show = live && !intro;
+      stationLab.el.textContent = t >= T.rescan && t < T.rescan + 6 ? 'External station · map updated' : 'External station';
+      stationRing.scale.setScalar(1.5 + ((wall * 0.8) % 1) * 3); stationRing.material.opacity = 0.6 * (1 - ((wall * 0.8) % 1));
+      const lp = linkGeo.attributes.position.array; let n = 0;
+      DRONES.forEach((d, i) => {
+        const on = live && t < 76 && d.scans.some((s) => t >= s[0] && t <= s[1]);
+        if (!on) return;
+        posAt(d.keys, t, dpos);
+        lp.set([dpos[0], dpos[1], dpos[2], EXT.x, EXT.y + 4.4, EXT.z], i * 6); n = Math.max(n, i + 1);
+      });
+      linkGeo.setDrawRange(0, n * 2); linkGeo.attributes.position.needsUpdate = true;
+      links.visible = live && t < 76; links.material.opacity = 0.3 + 0.2 * Math.sin(wall * 5);
+      // safe zones
+      zones.forEach((z) => { z.visible = t >= 56; });
+      // detections
+      for (const c of cands) {
+        const on = t >= c.t;
+        c.g.visible = on; c.lab.show = on && t >= c.check[1] && t < (c.target ? c.check[1] : 64);
+        if (!on) { c.lines.forEach((l) => { l.visible = false; }); continue; }
+        const done = t >= c.check[1];
+        const pulse = 0.5 + 0.5 * Math.sin(wall * 6 + c.p[0]);
+        c.halo.material.opacity = done ? (c.verdict === 'reject' ? Math.max(0, 0.5 - (t - c.check[1]) * 0.15) : 0.35) : 0.55 + 0.35 * pulse;
+        c.ring.visible = !done; c.ring.scale.setScalar(1 + pulse * 0.3);
+        c.mark.visible = done && !(c.verdict === 'reject' && t > 60);
+        c.lines.forEach((l, i) => {
+          const vis = inWin(t, c.check[0], c.check[1] + 0.6);
+          l.visible = vis; if (!vis) return;
+          const d = actors.byId[c.by[i]]; const a = l.geometry.attributes.position.array;
+          a[0] = d.p[0]; a[1] = d.p[1]; a[2] = d.p[2]; a[3] = c.p[0]; a[4] = c.p[1] + 0.8; a[5] = c.p[2];
+          l.geometry.attributes.position.needsUpdate = true; l.computeLineDistances();
+        });
+      }
+      dashMat.dashSize = 0.6; // keep the dashes fixed in size
+      // hero drone
+      const [h0, h1] = SCENE.HERO.t;
+      hero.visible = inWin(t, h0 - 1, h1 + 0.6);
+      if (hero.visible) {
+        hero.rotation.y = Math.sin(wall * 0.3) * 0.12;
+        hero.position.y = SCENE.HERO.p[1] + Math.sin(wall * 1.6) * 0.06;
+        hero.userData.rotors.forEach((b, i) => { b.rotation.y = wall * (24 + i); });
+      }
+      hero.updateMatrixWorld(true);
+      for (const l of callouts) { l.show = hero.visible && t >= l.t; l.p.copy(l.local).applyMatrix4(hero.matrixWorld); l.dy = 0; }
+      // captions
+      for (const m of marks) {
+        let on = inWin(t, m.t0, m.t1);
+        if (m.until != null && t >= m.until) on = false;
+        m.lab.show = on;
+        if (!on) continue;
+        if (m.follow) { const u = actors.byId[m.follow]; m.lab.p.set(u.p[0], u.p[1] + (m.dy || 0), u.p[2]); m.lab.dy = -14; }
+        else { m.lab.p.set(...m.p); m.lab.dy = -6; }
+      }
+    },
+    layout(camera, w, h, intro) {
+      for (const l of labels) {
+        if (l.show && !intro) {
+          v.copy(l.p).project(camera);
+          if (v.z < 1 && v.z > -1 && Math.abs(v.x) < 1.05 && Math.abs(v.y) < 1.05) {
+            l.el.hidden = false;
+            l.el.style.transform = `translate(-50%,-50%) translate(${((v.x + 1) / 2 * w).toFixed(1)}px,${((1 - v.y) / 2 * h + (l.dy || 0)).toFixed(1)}px)`;
+            continue;
+          }
+        }
+        l.el.hidden = true;
+      }
+    },
+    resize(w, h) { for (const m of lineMats) m.resolution.set(w, h); },
+  };
+}

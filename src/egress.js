@@ -21,7 +21,8 @@ function nearestNode(p) {
 }
 
 // Returns { points: [[x,y,z]...], length, exit } from position p at time t.
-export function routeOut(p, t) {
+// only: restrict to one exit id (e.g. 'A'); other exits are treated as walls.
+export function routeOut(p, t, only) {
   const start = nearestNode(p);
   const dist = new Map([[start.id, 0]]), prev = new Map(), done = new Set();
   for (;;) {
@@ -29,6 +30,7 @@ export function routeOut(p, t) {
     for (const [id, d] of dist) if (!done.has(id) && d < cd) { cd = d; cur = id; }
     if (cur == null) return null;
     const n = nodes.get(cur);
+    if (n.exit && only && n.exit !== only) { done.add(cur); continue; }
     if (n.exit) {
       const ids = [];
       for (let id = cur; id; id = prev.get(id)) ids.unshift(id);

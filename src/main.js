@@ -8,6 +8,8 @@ import { SCENE, SCENES, PHASES, posAt, TOTAL, T, BRIEFING, EVENTS, WATCH_BRIEF, 
 import { createSite, loadSiteModel, sampleMeshes, sampleInterior, look } from './site.js';
 import { buildCloud, stamp } from './cloud.js';
 import { createActors } from './actors.js';
+import { createSwarm } from './swarm.js';
+import { routeOut } from './egress.js';
 import { INTRO, OUTRO, BRAND, TEAM, ASSUMPTIONS, SOURCES } from './deck.js';
 
 const $ = (id) => document.getElementById(id);
@@ -18,6 +20,7 @@ const ease = (cur, goal, dt, rate) => cur + (goal - cur) * (1 - Math.exp(-dt * r
 const isScan = SCENE.site.kind === 'scan';
 const LEAD = SCENE.lead || 'F3';
 const FILM = !!SCENE.beams;
+const FILM2 = !!SCENE.film2;
 const N = INTRO.length;
 
 // ---------- renderer ----------
@@ -25,13 +28,13 @@ const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPrefere
 renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
 const scene = new THREE.Scene();
 scene.background = new THREE.Color('#0d0f11');
-scene.fog = new THREE.Fog('#0d0f11', 140, 420);
-const camera = new THREE.PerspectiveCamera(36, 1, 0.5, 1200);
+scene.fog = new THREE.Fog('#0d0f11', ...(SCENE.fog || [140, 420]));
+const camera = new THREE.PerspectiveCamera(36, 1, 0.5, 2400);
 camera.position.set(...INTRO_CAM.p);
 const controls = new OrbitControls(camera, canvas);
 controls.target.set(...INTRO_CAM.t);
 controls.enableDamping = true; controls.dampingFactor = 0.08;
-controls.maxPolarAngle = Math.PI * 0.499; controls.minDistance = 3; controls.maxDistance = 320;
+controls.maxPolarAngle = Math.PI * 0.499; controls.minDistance = 3; controls.maxDistance = 900;
 scene.add(new THREE.HemisphereLight('#dfe6ee', '#2a2c2f', 1.5));
 const sun = new THREE.DirectionalLight('#ffffff', 1.6); sun.position.set(40, 70, 50); scene.add(sun);
 
@@ -43,10 +46,12 @@ composer.addPass(new OutputPass());
 // ---------- world ----------
 const site = createSite(scene);
 const actors = createActors(scene, $('labels'), renderer);
+const swarmFx = FILM2 ? createSwarm(scene, $('labels'), actors) : null;
 let cloud = null;
 function setCloud(shellPts, interiorPts) {
   cloud = buildCloud(shellPts, interiorPts);
   if (isScan) cloud.mat.uniforms.uSize.value = 0.05;
+  if (SCENE.pointSize) cloud.mat.uniforms.uSize.value = SCENE.pointSize;
   scene.add(cloud.points);
 }
 if (isScan) {
@@ -75,7 +80,7 @@ const chapter = () => (state.ch < N ? INTRO[state.ch] : OUTRO[state.ch - N - P])
 actors.selected = state.selected;
 
 // ---------- camera ----------
-const cam = { tween: null, follow: null, selFollow: false, pov: null, dir: new THREE.Vector2(1, 0) };
+const cam = { tween: null, follow: null, selFollow: false, pov: null, shot: null, dir: new THREE.Vector2(1, 0) };
 const tmpA = new THREE.Vector3(), tmpB = new THREE.Vector3();
 // Direction a unit is travelling at time t. When it is standing still, look back, then ahead.
 const _a = [0, 0, 0], _b = [0, 0, 0], _p = [0, 0, 0], _h = new THREE.Vector2();
@@ -88,7 +93,9 @@ function heading(u, t, out) {
   return false;
 }
 function goCam(c) {
-  cam.selFollow = false; controls.autoRotate = false; cam.pov = null;
+  cam.selFollow = false; controls.autoRotate = false; cam.pov = null; cam.shot = null;
+  // a shot: the camera glides from (p, t) to (p2, t2) over the step, framed for any screen shape
+  if (c.p2) { cam.shot = c; cam.follow = null; cam.tween = null; return; }
   if (c.pov) {
     cam.pov = c; cam.follow = null; cam.tween = null;
     const u = actors.byId[c.pov];
@@ -107,6 +114,14 @@ function updateCamera(dt) {
     const e = smooth(0, 1, tw.k);
     camera.position.lerpVectors(tw.p0, tw.p1, e); controls.target.lerpVectors(tw.t0, tw.t1, e);
     if (tw.k >= 1) { if (tw.orbit) { controls.autoRotate = true; controls.autoRotateSpeed = tw.orbit; } cam.tween = null; }
+  } else if (cam.shot) {
+    const c = cam.shot, ph = PHASES[phaseAt(state.t)];
+    const k = smooth(ph.t0, ph.t1, state.t);
+    tmpB.set(c.t[0] + (c.t2[0] - c.t[0]) * k, c.t[1] + (c.t2[1] - c.t[1]) * k, c.t[2] + (c.t2[2] - c.t[2]) * k);
+    tmpA.set(c.p[0] + (c.p2[0] - c.p[0]) * k, c.p[1] + (c.p2[1] - c.p[1]) * k, c.p[2] + (c.p2[2] - c.p[2]) * k);
+    tmpA.sub(tmpB).multiplyScalar(Math.max(1, 1.5 / camera.aspect)).add(tmpB); // narrow screens step back
+    const r = 1 - Math.exp(-dt * 2.6);
+    camera.position.lerp(tmpA, r); controls.target.lerp(tmpB, r);
   } else if (cam.pov) {
     // first-person style: ride behind a unit and look where it is heading
     const c = cam.pov, u = actors.byId[c.pov];
@@ -132,7 +147,7 @@ function updateCamera(dt) {
   }
   controls.update();
 }
-controls.addEventListener('start', () => { cam.tween = null; cam.follow = null; cam.pov = null; controls.autoRotate = false; });
+controls.addEventListener('start', () => { cam.tween = null; cam.follow = null; cam.pov = null; cam.shot = null; controls.autoRotate = false; });
 
 // ---------- intro chapters ----------
 const intro = $('intro');
@@ -210,7 +225,7 @@ INTRO.forEach((c, i) => {
   dots.appendChild(b);
 });
 PHASES.forEach((p, i) => {
-  const b = el('button', '', p.short || p.title); b.type = 'button'; b.style.flex = `${p.t1 - p.t0} 1 0`; b.title = p.title;
+  const b = el('button', '', FILM2 ? `<b>${String(i + 1).padStart(2, '0')}</b><span>${p.short}</span>` : p.short || p.title); b.type = 'button'; b.style.flex = FILM2 ? '' : `${p.t1 - p.t0} 1 0`; b.title = p.title;
   b.addEventListener('click', () => { if (!scrub.moved) go(N + i); });
   segs.appendChild(b);
 });
@@ -226,6 +241,7 @@ function go(i) {
   const text = inIntro();
   document.body.classList.toggle('is-intro', text);
   document.body.classList.toggle('is-demo', !text);
+  if (text) document.body.classList.remove('is-tablet');
   actors.intro = text;
   if (text) {
     setPlaying(false);
@@ -281,7 +297,7 @@ window.addEventListener('pointerup', () => { scrub.down = false; setTimeout(() =
 
 function select(id) {
   state.selected = id; actors.selected = id;
-  cam.selFollow = true; cam.tween = null; cam.follow = null; cam.pov = null; controls.autoRotate = false;
+  cam.selFollow = true; cam.tween = null; cam.follow = null; cam.pov = null; cam.shot = null; controls.autoRotate = false;
   refreshUI(true);
 }
 actors.onSelect = select;
@@ -323,6 +339,17 @@ SCENES.forEach(([key, name], i) => {
   $('scenes').appendChild(b);
 });
 document.body.classList.toggle('is-film', FILM);
+document.body.classList.toggle('is-film2', FILM2);
+$('scenes').hidden = SCENES.length < 2;
+// swarm film panels
+const LETTERS = 'ABCDEF';
+if (FILM2) {
+  $('cov-leg').innerHTML = SCENE.DRONES.map((d, i) => `<span><i style="background:${SCENE.colors[i]}"></i>Drone ${LETTERS[i]}</span>`).join('');
+  $('cov-bar').innerHTML = SCENE.DRONES.map((d, i) => `<i style="background:${SCENE.colors[i]}"></i>`).join('');
+  $('drone-list').innerHTML = (SCENE.DRONE_SPEC || []).map((d, i) => `<li><b><em>${i + 1}</em>${d.h}</b><span>${d.s}</span></li>`).join('');
+  $('det-list').innerHTML = SCENE.CANDIDATES.map((c) => `<li data-v="${c.verdict}"><i></i><b>${c.label}</b><span></span></li>`).join('');
+  $('trk-acc').textContent = SCENE.TRACK.accuracy;
+}
 
 const watchId = () => (actors.byId[state.selected]?.kind === 'crew' ? state.selected : LEAD);
 $('mayday').addEventListener('click', () => {
@@ -366,8 +393,10 @@ function refreshUI(force) {
   const t = state.t, pi = phaseAt(t), ph = PHASES[pi];
   if (pi !== state.phase) {
     state.phase = pi; state.ch = N + pi;
-    $('ph-num').textContent = `${String(pi + 1).padStart(2, '0')} / ${String(PHASES.length).padStart(2, '0')}`;
-    $('ph-title').textContent = ph.title; $('ph-body').textContent = ph.body; $('ph-pos').textContent = ph.pos;
+    $('ph-num').textContent = `${String(pi + 1).padStart(2, '0')} / ${String(PHASES.length).padStart(2, '0')}${FILM2 && ph.short ? ` · ${ph.short}` : ''}`;
+    $('ph-title').textContent = ph.title; $('ph-body').textContent = ph.body || ''; $('ph-pos').textContent = ph.pos || '';
+    $('ph-pos').hidden = !ph.pos; state.cap = null;
+    document.body.classList.toggle('is-tablet', !!ph.tablet);
     const s = $('step'); s.classList.remove('swap'); void s.offsetWidth; s.classList.add('swap');
     [...segs.children].forEach((b, i) => b.classList.toggle('is-now', i === pi));
     document.querySelectorAll('[data-panel]').forEach((p) => { p.hidden = p.dataset.panel !== ph.panel; });
@@ -379,6 +408,12 @@ function refreshUI(force) {
     segBox = null;
   }
   if (!segBox) { const a = track.getBoundingClientRect(); segBox = [...segs.children].map((b) => { const r = b.getBoundingClientRect(); return [r.left - a.left, r.width]; }); }
+  if (ph.caps) {
+    // the caption under the headline changes within a step, like subtitles
+    let cap = ph.caps[0][1];
+    for (const [ct, tx] of ph.caps) if (t >= ct) cap = tx;
+    if (cap !== state.cap) { state.cap = cap; const b = $('ph-body'); b.textContent = cap; b.classList.remove('swap'); void b.offsetWidth; b.classList.add('swap'); }
+  }
   const [sx, sw] = segBox[pi];
   $('fill').style.width = `${sx + sw * Math.min(1, (t - ph.t0) / (ph.t1 - ph.t0))}px`;
   $('clock').textContent = `T+${fmtClock(clockAt(t))}`;
@@ -394,7 +429,12 @@ function refreshUI(force) {
     $('panel').classList.toggle('is-drift', local);
     $('cov').textContent = local ? String(SCENE.DRONES.length) : cloud ? Math.round(cloud.countAt(t) / cloud.total * 100) : 0;
     $('cov').nextElementSibling.hidden = local;
-    $('cov-cap').textContent = local ? 'separate maps that do not line up' : `of the ${isScan ? 'hall' : SCENE.key === 'mall' ? 'mall' : 'building'} in one shared map`;
+    $('cov-cap').textContent = local ? 'separate maps that do not line up' : FILM2 ? 'shared map · live at the external station' : `of the ${isScan ? 'hall' : SCENE.key === 'mall' ? 'mall' : 'building'} in one shared map`;
+    if (FILM2 && cloud) {
+      const per = cloud.countByDrone(t);
+      [...$('cov-bar').children].forEach((b, i) => { b.style.width = `${(per[i] / cloud.total * 100).toFixed(2)}%`; });
+      $('cov-bar').classList.toggle('is-drift', local);
+    }
     $('mode-note').textContent = local
       ? 'Without a trusted position every drone drifts a little more each second. Their measurements cannot be written into one map.'
       : 'Every measurement carries a trusted position, so it is written straight into the map. Nothing to merge.';
@@ -406,7 +446,11 @@ function refreshUI(force) {
     $('brief-eta').textContent = eta > 0 ? `arrives in ${fmtClock(eta)}` : 'on scene';
     const plan = actors.plan, br = $('brief-route');
     br.hidden = !plan;
-    if (plan) { br.querySelector('b').textContent = `Entrance ${plan.exit} · ${Math.round(plan.length)} m`; br.classList.toggle('is-new', t >= T.rescan && t < T.rescan + 8); br.querySelector('span').textContent = t >= T.rescan ? 'Route in and out, recalculated' : 'Route in and out'; }
+    if (plan && actors.planIn) {
+      br.querySelector('b').textContent = `Route in · ${Math.round(actors.planIn.length)} m`;
+      br.querySelector('span').textContent = `Way out · ${Math.round(plan.length)} m to a safe zone${t >= T.rescan ? ' · recalculated' : ''}`;
+      br.classList.toggle('is-new', t >= T.rescan && t < T.rescan + 6);
+    } else if (plan) { br.querySelector('b').textContent = `Entrance ${plan.exit} · ${Math.round(plan.length)} m`; br.classList.toggle('is-new', t >= T.rescan && t < T.rescan + 8); br.querySelector('span').textContent = t >= T.rescan ? 'Route in and out, recalculated' : 'Route in and out'; }
   }
 
   if (ph.panel === 'fix') {
@@ -432,6 +476,35 @@ function refreshUI(force) {
     }
   }
 
+  if (ph.panel === 'track') {
+    const after = t >= SCENE.TRACK.door;
+    const gps = $('trk-gps'); gps.textContent = after ? '✕ lost' : '● fix'; gps.className = after ? 'bad' : 'ok';
+    $('trk-note').textContent = after ? 'GPS is gone behind the concrete. Our position does not move.' : 'Outside: GPS and our tracking agree.';
+    // accuracy over the step: ours flat, GPS falls apart at the door
+    const x = (tt) => ((tt - ph.t0) / (ph.t1 - ph.t0) * 300).toFixed(1);
+    const ours = [], g = [];
+    for (let tt = ph.t0; tt <= Math.min(t, ph.t1) + 1e-6; tt += 0.1) {
+      ours.push(`${x(tt)},${(58 + Math.sin(tt * 9) * 0.6).toFixed(1)}`);
+      const d = tt - SCENE.TRACK.door;
+      g.push(`${x(tt)},${(d < 0 ? 50 + Math.sin(tt * 5) * 3 : Math.max(6, 50 - d * 22 + Math.sin(tt * 13) * 4)).toFixed(1)}`);
+    }
+    $('trk-our-line').setAttribute('points', ours.join(' '));
+    $('trk-gps-line').setAttribute('points', g.join(' '));
+    $('trk-door').setAttribute('x1', x(SCENE.TRACK.door)); $('trk-door').setAttribute('x2', x(SCENE.TRACK.door));
+  }
+  if (ph.panel === 'drone') {
+    [...$('drone-list').children].forEach((li, i) => li.classList.toggle('is-on', t >= SCENE.DRONE_SPEC[i].t));
+  }
+  if (ph.panel === 'detect') {
+    [...$('det-list').children].forEach((li, i) => {
+      const c = SCENE.CANDIDATES[i];
+      li.hidden = t < c.t;
+      const done = t >= c.check[1];
+      li.classList.toggle('is-done', done);
+      li.querySelector('span').textContent = done ? `confirmed by ${c.by.join(' + ')}` : t >= c.check[0] ? `checking · ${c.by.join(' + ')}` : 'candidate';
+      li.querySelector('b').textContent = done ? c.label : 'Heat signature';
+    });
+  }
   if (ph.panel === 'mayday') {
     const wu = actors.byId[watchId()], ws = wu.state, w = $('watch');
     const inside = !!ws.fix?.inside && !ws.onEngine;
@@ -442,12 +515,22 @@ function refreshUI(force) {
     if (!inside) {
       $('w-main').textContent = ws.out ? 'Out. Safe.' : WATCH_BRIEF; $('w-sub').textContent = '';
     } else {
-      const r = wu.route;
+      let r = wu.route;
+      if (FILM2 && t < T.reach && actors.planIn) {
+        // on the way in the visor leads to the person along the planned route
+        const pts = actors.planIn.points.slice().reverse();
+        let bi = 0, bd = Infinity;
+        for (let i = 0; i < pts.length; i++) { const d = Math.hypot(pts[i][0] - wu.p[0], pts[i][2] - wu.p[2]); if (d < bd) { bd = d; bi = i; } }
+        const next = pts[Math.min(pts.length - 1, bi + 1)];
+        let len = Math.hypot(next[0] - wu.p[0], next[2] - wu.p[2]);
+        for (let i = bi + 1; i < pts.length - 1; i++) len += Math.hypot(pts[i + 1][0] - pts[i][0], pts[i + 1][2] - pts[i][2]);
+        r = { points: [[wu.p[0], 0, wu.p[2]], next], length: len, exit: 'person' };
+      }
       if (r && r.points.length > 1) {
         const a = r.points[0], b = r.points[1];
         const dx = b[0] - a[0], dz = b[2] - a[2], stairs = Math.hypot(dx, dz) < 0.6 && Math.abs(b[1] - a[1]) > 0.3;
         $('w-arrow').style.transform = `rotate(${(stairs ? 0 : (Math.atan2(dx, -dz) - wu.heading) * 180 / Math.PI).toFixed(0)}deg)`;
-        $('w-main').textContent = stairs ? (b[1] < a[1] ? 'Stairs down' : 'Stairs up') : `Exit ${r.exit} · ${Math.round(r.length)} m`;
+        $('w-main').textContent = stairs ? (b[1] < a[1] ? 'Stairs down' : 'Stairs up') : r.exit === 'person' ? `Person · ${Math.round(r.length)} m` : FILM2 ? `Safe zone · ${Math.round(r.length)} m` : `Exit ${r.exit} · ${Math.round(r.length)} m`;
       }
       $('w-sub').textContent = ws.gas ? 'GAS' : `${Math.round(ws.air)} bar air`;
     }
@@ -463,7 +546,7 @@ function resize() {
   const w = canvas.clientWidth, h = canvas.clientHeight;
   renderer.setSize(w, h, false); composer.setSize(w, h);
   camera.aspect = w / h; camera.updateProjectionMatrix();
-  actors.resize(w, h);
+  actors.resize(w, h); swarmFx?.resize(w, h);
   segBox = null;
 }
 window.addEventListener('resize', resize);
@@ -481,11 +564,12 @@ function frame(now) {
   state.xray = ease(state.xray, state.xrayGoal, dt, 2.5);
   // The world: dark while nothing is known, grey once scanned, dimmed behind text.
   const base = isScan ? 0.82 : 0.8;
-  state.gain = ease(state.gain, introNow ? (c.kind === 'story' || c.kind === 'close' ? 0.16 : c.kind === 'idea' ? 0.3 : 0.5) * base : base * (1 - 0.6 * state.drift), dt, 3);
+  const heroDim = FILM2 && !introNow && PHASES[phaseAt(t)].id === 'drone' ? 0.4 : 1; // the city fades behind the drone close-up
+  state.gain = ease(state.gain, introNow ? (c.kind === 'story' || c.kind === 'close' ? 0.16 : c.kind === 'idea' ? 0.3 : 0.5) * base : base * (1 - 0.6 * state.drift) * heroDim, dt, 3);
   state.reveal = ease(state.reveal, introNow ? 1 : 0, dt, 4);
   look.uGain.value = state.gain; look.uRevealAll.value = state.reveal; look.uTime.value = t;
   site.setShellOpacity(1 - 0.9 * state.xray);
-  site.interior.userData.setReveal(introNow ? 0 : smooth(T.doorAnchor + 1, T.doorAnchor + 18, t) * Math.min(1, state.xray * 1.6 + 0.25), state.cut);
+  site.interior.userData.setReveal(introNow || SCENE.noSchematic ? 0 : smooth(T.doorAnchor + 1, T.doorAnchor + 18, t) * Math.min(1, state.xray * 1.6 + 0.25), state.cut);
   if (cloud) {
     const u = cloud.mat.uniforms, showMap = !introNow || c.kind === 'idea';
     cloud.points.visible = showMap;
@@ -498,10 +582,12 @@ function frame(now) {
   state.ox = ease(state.ox, introNow && wide ? -0.17 : 0, dt, 2.5); state.oy = ease(state.oy, introNow ? 0 : 0.13, dt, 2.5);
   camera.setViewOffset(cw, chh, state.ox * cw, state.oy * chh, cw, chh);
   actors.update(t, dt, wall);
+  swarmFx?.update(t, dt, wall, introNow, introNow ? 0.6 : state.xray);
   if (phaseAt(t) === PHASES.length - 1) actors.showAllTracks();
   refreshUI(false);
   updateCamera(dt);
   actors.layout(camera, canvas.clientWidth, canvas.clientHeight);
+  swarmFx?.layout(camera, canvas.clientWidth, canvas.clientHeight, introNow);
   composer.render();
   requestAnimationFrame(frame);
 }
@@ -516,6 +602,7 @@ function start(saved) {
   if (ch >= N && typeof saved?.t === 'number') seek(saved.t);
   cam.tween = null; started = true;
   const first = ch >= N && ch < N + P ? PHASES[ch - N].cam : { ...INTRO_CAM, orbit: 0.25 };
+  if (first.p2) cam.shot = first;
   if (first.p) { camera.position.set(...first.p); controls.target.set(...first.t); if (first.orbit) { controls.autoRotate = true; controls.autoRotateSpeed = first.orbit; } }
   requestAnimationFrame(frame);
   window.lotse = { state, go, seek, setPlaying, select, setLocal, camera, controls, actors };

@@ -10,7 +10,7 @@ const VERT = /* glsl */`
   attribute float aKind;
   attribute float aZone;
   attribute float aHeat;
-  uniform float uTime, uDrift, uSize, uScale, uCollapseT, uRescanT, uShellFade, uCutY, uHeatT, uT0, uBeam;
+  uniform float uTime, uDrift, uSize, uScale, uCollapseT, uRescanT, uShellFade, uCutY, uHeatT, uT0, uBeam, uKeep, uFloorH;
   uniform vec3 uOffsets[6];
   uniform vec3 uColors[6];
   uniform vec3 uShared;
@@ -27,10 +27,13 @@ const VERT = /* glsl */`
     // with colour-coded drones a fresh point arrives in its drone's colour, then joins the shared map
     float flash = exp(-max(age, 0.0) * mix(1.1, 0.4, uBeam));
     vec3 base = mix(uShared, uColors[d], uDrift);
+    // keepColors: every point stays in the colour of the drone that measured it
+    base = mix(base, uColors[d], uKeep);
     base = mix(base, vec3(0.86, 0.9, 0.92), (1.0 - aKind) * 0.45 * (1.0 - uDrift));
     base = mix(base, vec3(1.0, 0.42, 0.2), aHeat * step(uHeatT, uTime) * (1.0 - uDrift));
     vColor = mix(base, mix(vec3(1.0), uColors[d], uBeam), flash * mix(0.75, 0.95, uBeam));
     vAlpha = seen * (0.3 + 0.6 * flash + 0.35 * aKind) * mix(1.0, 1.0 - 0.8 * uShellFade, 1.0 - aKind);
+    vAlpha *= mix(1.0, 0.4, step(mod(position.y, uFloorH), 0.1) * uKeep); // floors quieter than walls
     if (aZone > 1.5) {
       // ghost: the corridor as it was first scanned, shown while the re-scan disagrees
       vColor = vec3(0.92, 0.96, 1.0);
@@ -142,7 +145,7 @@ export function buildCloud(shellPts, interiorPts) {
   const mat = new THREE.ShaderMaterial({
     vertexShader: VERT, fragmentShader: FRAG, transparent: true, depthWrite: false,
     uniforms: {
-      uTime: { value: 0 }, uDrift: { value: 0 }, uSize: { value: 0.105 }, uShellFade: { value: 0 }, uCutY: { value: 99 }, uHeatT: { value: T.heatSeen }, uBeam: { value: SCENE.beams ? 1 : 0 }, uT0: { value: Math.min(...DRONES.flatMap((d) => d.scans.map((s) => s[0]))) }, uScale: { value: 800 },
+      uTime: { value: 0 }, uDrift: { value: 0 }, uSize: { value: 0.105 }, uShellFade: { value: 0 }, uCutY: { value: 99 }, uHeatT: { value: T.heatSeen }, uBeam: { value: SCENE.beams ? 1 : 0 }, uKeep: { value: SCENE.keepColors ? 1 : 0 }, uFloorH: { value: B.floorH }, uT0: { value: Math.min(...DRONES.flatMap((d) => d.scans.map((s) => s[0]))) }, uScale: { value: 800 },
       uCollapseT: { value: T.collapse }, uRescanT: { value: T.rescan },
       uOffsets: { value: LOCAL_MAP_OFFSETS.map((o) => new THREE.Vector3(...o)) },
       uColors: { value: DRONE_COLORS.map((c) => new THREE.Color(c)) },
@@ -155,5 +158,9 @@ export function buildCloud(shellPts, interiorPts) {
   const sorted = Float32Array.from(reveal).sort();
   let seenTotal = 0; for (let i = 0; i < n; i++) if (reveal[i] < 1e8) seenTotal++;
   const countAt = (t) => { let lo = 0, hi = n; while (lo < hi) { const m = (lo + hi) >> 1; if (sorted[m] <= t) lo = m + 1; else hi = m; } return lo; };
-  return { points, mat, total: n, seenTotal, countAt, dispose: () => { geo.dispose(); mat.dispose(); } };
+  // how much each drone has written into the map by time t
+  const byDrone = DRONES.map((_, di) => { const a = []; for (let i = 0; i < n; i++) if (drone[i] === di && reveal[i] < 1e8) a.push(reveal[i]); return Float32Array.from(a).sort(); });
+  const count = (arr, t) => { let lo = 0, hi = arr.length; while (lo < hi) { const m = (lo + hi) >> 1; if (arr[m] <= t) lo = m + 1; else hi = m; } return lo; };
+  const countByDrone = (t) => byDrone.map((a) => count(a, t));
+  return { points, mat, total: n, seenTotal, countAt, countByDrone, dispose: () => { geo.dispose(); mat.dispose(); } };
 }
