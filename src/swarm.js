@@ -1,5 +1,5 @@
 // Visuals that only the swarm film needs: the city for the alarm shot, the mall's outer
-// walls, the external station and its data links, the hero drone with its callouts,
+// walls, the swarm's data links (to each other, then to the truck), the hero drone with its callouts,
 // cross-checked detections, safe zones and the captions pinned in the scene.
 // Everything is a function of demo time t, like the rest of the mission.
 import * as THREE from 'three';
@@ -121,17 +121,17 @@ export function createSwarm(scene, labelRoot, actors) {
   wall(-B.hx, -B.hz, -B.hx, -1.6); wall(-B.hx, 1.6, -B.hx, B.hz);
   wall(B.hx, -B.hz, B.hx, -6.6); wall(B.hx, -3.4, B.hx, B.hz);
 
-  // ---------- external station: everything the drones measure is streamed here ----------
-  const EXT = new THREE.Vector3(...SCENE.EXT);
-  const station = new THREE.Group(); station.position.copy(EXT); fx.add(station);
+  // ---------- data links: the swarm shares one map between drones; the truck carries the base
+  // station and syncs the full map when it arrives (a short briefing reaches it on the way) ----------
+  const station = new THREE.Group(); // kept for structure; the truck is the station now
   {
     const box = new THREE.Mesh(new THREE.BoxGeometry(3, 1.6, 2.2), new THREE.MeshStandardMaterial({ color: '#c9ccce', roughness: 0.8 })); box.position.y = 0.8;
     const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 3, 8), basic(C.bone)); mast.position.y = 3;
     const tip = sprite(C.fix, 2.4); tip.position.y = 4.5;
     station.add(box, mast, tip);
   }
-  const stationRing = new THREE.Mesh(new THREE.RingGeometry(1, 1.12, 48), basic(C.fix, 0.6)); stationRing.rotation.x = -Math.PI / 2; stationRing.position.y = 0.1; station.add(stationRing);
-  const stationLab = label('tag-place mark-station', 'External station'); stationLab.p.set(EXT.x, 0, EXT.z + 2.8); stationLab.dy = 18;
+  const stationRing = new THREE.Mesh(new THREE.RingGeometry(1, 1.12, 64), basic(C.fix, 0.8)); stationRing.rotation.x = -Math.PI / 2; fx.add(stationRing);
+  const stationLab = label('mark mark-fix mark-big mark-sync', 'Truck 2 · map synced'); stationLab.dy = -14;
   const linkGeo = new THREE.BufferGeometry();
   linkGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(DRONES.length * 6), 3));
   const linkCol = new Float32Array(DRONES.length * 6);
@@ -219,20 +219,24 @@ export function createSwarm(scene, labelRoot, actors) {
       const tk = Math.max(0, Math.min(truckPts.length / 3 - 1, Math.floor((t - truckKeys[0][0]) / 0.25)));
       truckLine.visible = t >= truckKeys[0][0] && t < 76; truckLine.geometry.instanceCount = tk;
       for (const f of flights) { f.l.visible = t > f.t0 && t < 19.5; f.l.geometry.instanceCount = Math.max(0, Math.min(f.n - 1, Math.floor((t - f.t0) / 0.1))); }
-      // external station and its live links
-      const live = t >= T.mapStart;
-      station.visible = live; stationLab.show = live && !intro;
-      stationLab.el.textContent = t >= T.rescan && t < T.rescan + 6 ? 'External station · map updated' : 'External station';
-      stationRing.scale.setScalar(1.5 + ((wall * 0.8) % 1) * 3); stationRing.material.opacity = 0.6 * (1 - ((wall * 0.8) % 1));
+      // links: drone-to-drone mesh while mapping; drone-to-truck once the truck is on site
+      const live = t >= T.mapStart, arrived = t >= T.engineArrives;
+      const truck = actors.byId.E1.p, tx = truck[0], ty = truck[1] + 3.6, tz = truck[2];
+      const syncK = arrived ? (t - T.engineArrives) : -1;
+      stationRing.visible = arrived && syncK < 4 && !intro;
+      if (stationRing.visible) { const k = (syncK * 0.9) % 1; stationRing.position.set(tx, 0.2, tz); stationRing.scale.setScalar(3 + k * 14); stationRing.material.opacity = 0.85 * (1 - k); }
+      stationLab.show = arrived && syncK < 5 && !intro;
+      stationLab.el.textContent = 'Truck 2 on site · map synced';
+      stationLab.p.set(tx, ty + 2, tz);
       const lp = linkGeo.attributes.position.array; let n = 0;
+      const P = DRONES.map((d) => posAt(d.keys, t, [0, 0, 0]));
       DRONES.forEach((d, i) => {
-        const on = live && t < 76 && d.scans.some((s) => t >= s[0] && t <= s[1]);
-        if (!on) return;
-        posAt(d.keys, t, dpos);
-        lp.set([dpos[0], dpos[1], dpos[2], EXT.x, EXT.y + 4.4, EXT.z], i * 6); n = Math.max(n, i + 1);
+        if (!live || t >= 80) return;
+        const a = P[i], b = arrived ? [tx, ty, tz] : P[(i + 1) % P.length];
+        lp.set([a[0], a[1], a[2], b[0], b[1], b[2]], i * 6); n = i + 1;
       });
       linkGeo.setDrawRange(0, n * 2); linkGeo.attributes.position.needsUpdate = true;
-      links.visible = live && t < 76; links.material.opacity = 0.3 + 0.2 * Math.sin(wall * 5);
+      links.visible = live && t < 80; links.material.opacity = arrived && syncK < 3 ? 0.9 : 0.3 + 0.2 * Math.sin(wall * 5);
       // safe zones
       zones.forEach((z) => { z.visible = t >= 56; });
       // detections

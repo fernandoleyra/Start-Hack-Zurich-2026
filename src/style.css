@@ -597,3 +597,4 @@ h1, .display { font: 700 max(38px, calc(9 * var(--u)))/0.9 var(--display); text-
 .ed .pc path.iw { stroke-width: 1.2; opacity: 0.55; }
 .ed .pc > rect { fill: color-mix(in srgb, var(--c) 14%, transparent); stroke: var(--c); stroke-width: 2.2; vector-effect: non-scaling-stroke; } .ed .moved { stroke-width: 2; }
 .ed .pc > polygon { fill: color-mix(in srgb, var(--c) 14%, transparent); stroke: var(--c); stroke-width: 2.2; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
+.mark-sync { background: var(--fix); color: #06181c; border-color: var(--fix); font-weight: 700; }
