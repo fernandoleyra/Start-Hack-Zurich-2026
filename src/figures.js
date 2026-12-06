@@ -54,9 +54,9 @@ export function makeDrone(tint) {
   // the position chip: a small board on the lid with a blinking beacon
   const board = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.012, 0.1), flat('#1d5b3d')); board.position.set(-0.07, 0.117, -0.03); g.add(board);
   const chip = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.014, 0.05), flat('#0d0f11')); chip.position.set(-0.07, 0.128, -0.03); g.add(chip);
-  const led = new THREE.Mesh(new THREE.SphereGeometry(0.018, 10, 8), flat('#62d6ea')); led.position.set(-0.07, 0.145, -0.03); g.add(led);
-  const beacon = glow('#62d6ea', 0.35, 1); beacon.position.copy(led.position); g.add(beacon);
-  const pulse = new THREE.Mesh(new THREE.RingGeometry(0.06, 0.075, 32), flat('#62d6ea', { transparent: true, opacity: 0.9, side: THREE.DoubleSide, depthWrite: false }));
+  const led = new THREE.Mesh(new THREE.SphereGeometry(0.02, 10, 8), flat('#ff3347')); led.position.set(-0.07, 0.145, -0.03); g.add(led);
+  const beacon = glow('#ff3347', 0.4, 1); beacon.position.copy(led.position); g.add(beacon);
+  const pulse = new THREE.Mesh(new THREE.RingGeometry(0.06, 0.075, 32), flat('#ff3347', { transparent: true, opacity: 0.9, side: THREE.DoubleSide, depthWrite: false }));
   pulse.rotation.x = -Math.PI / 2; pulse.position.set(-0.07, 0.15, -0.03); g.add(pulse);
   g.userData = {
     rotors, led, beacon, pulse,
@@ -68,7 +68,7 @@ export function animateDrone(d, wall, focus = 0) {
   const u = d.userData;
   u.rotors.forEach((b, i) => { b.rotation.y = wall * (40 + i * 3); });
   const on = (wall * 2.2) % 1 < 0.5; // blinking beacon at the position chip
-  u.led.material.color.set(on ? '#bdf6ff' : '#2a6f7c');
+  u.led.material.color.set(on ? '#ff6b78' : '#4a0f15'); // the position chip blinks red
   u.beacon.material.opacity = on ? 1 : 0.15;
   const k = (wall * 1.1) % 1;
   u.pulse.scale.setScalar(1 + k * (3 + 1.5 * focus)); u.pulse.material.opacity = (1 - k) * (0.4 + 0.6 * focus);

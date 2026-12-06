@@ -681,7 +681,7 @@ function swarm() {
       { id: 'entry', t0: 19, t1: 26, clock: [150, 190], title: 'Through the door', short: 'Entry', panel: 'track', xray: 0.7, rate: 1.4,
         caps: [[19, 'In through doors and windows.'], [21.6, 'GPS lost. Position kept.']],
         cam: { p: [-42, 12, 14], t: [-27, 2, 1], p2: [-36, 9, 10.5], t2: [-25, 2, 0.5] } },
-      { id: 'drone', t0: 26, t1: 33, clock: [190, 200], title: 'Inside every drone', short: 'The drone', panel: 'drone', xray: 0.7, rate: 0.85,
+      { id: 'drone', t0: 26, t1: 33, clock: [190, 200], title: 'Inside every drone', short: 'The drone', panel: 'drone', xray: 0.7, rate: 0.49,
         caps: [[26, 'Small. Many. Cheap.'], [26.6, 'The chip: exact position, everywhere.'], [30.6, 'That is what lets them share one map.']],
         cam: { seq: [
           [26, [-16, 7.5, 9], [-24, 2.6, 0]], [28.2, [-19.8, 5.2, 4.6], [-24, 2.7, 0]],
@@ -696,7 +696,7 @@ function swarm() {
       { id: 'brief', t0: 56, t1: 64, clock: [340, 400], title: 'Map before arrival', short: 'Briefing', panel: 'brief', tablet: true, xray: 1, rate: 1.9,
         caps: [[56, 'Live in the truck.'], [60, 'Route in. Way out.']],
         cam: { p: [0, 54, 58], t: [0, 5, 1], p2: [0, 52, 56], t2: [0, 5, 1] } },
-      { id: 'change', t0: 64, t1: 76, clock: [400, 470], title: 'The building moves', short: 'Change', panel: 'brief', xray: 1, rate: 2.3,
+      { id: 'change', t0: 64, t1: 76, clock: [400, 470], title: 'The building moves', short: 'Change', panel: 'brief', xray: 1, rate: 1.3,
         caps: [[64, 'Re-scan of a known corridor.'], [T.rescan, 'Ceiling shifted. Corridor closed. New route.']],
         cam: { p: [16, 38, 36], t: [8, 8, -2], p2: [8, 46, 46], t2: [3, 7, 0] } },
       { id: 'rescue', t0: 76, t1: 86, clock: [470, 560], title: 'Rescue', short: 'Rescue', panel: 'mayday', select: 'F1', xray: 1, rate: 1.5,

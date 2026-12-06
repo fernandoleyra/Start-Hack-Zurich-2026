@@ -598,3 +598,19 @@ h1, .display { font: 700 max(38px, calc(9 * var(--u)))/0.9 var(--display); text-
 .ed .pc > rect { fill: color-mix(in srgb, var(--c) 14%, transparent); stroke: var(--c); stroke-width: 2.2; vector-effect: non-scaling-stroke; } .ed .moved { stroke-width: 2; }
 .ed .pc > polygon { fill: color-mix(in srgb, var(--c) 14%, transparent); stroke: var(--c); stroke-width: 2.2; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
 .mark-sync { background: var(--fix); color: #06181c; border-color: var(--fix); font-weight: 700; }
+
+/* market: word under each figure */
+.rings text.w { font: 500 7.5px var(--mono); fill: var(--ash); text-anchor: middle; letter-spacing: 0.02em; }
+.rings text.w2 { fill: #06181c; font-size: 5.6px; font-weight: 600; }
+
+/* FAQ: 4 x 2 cards, icon + question + short answer */
+.faq { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: max(10px, calc(1.6 * var(--u))) max(14px, calc(2.2 * var(--u))); width: 100%; }
+.fq { display: grid; grid-template-rows: auto 1fr; gap: max(6px, calc(0.8 * var(--u))); border-top: 1px solid var(--line); padding-top: max(10px, calc(1 * var(--u))); }
+.fq-i svg { width: max(26px, calc(2.8 * var(--u))); height: max(26px, calc(2.8 * var(--u))); fill: none; stroke: var(--fix); stroke-width: 1.6; stroke-linejoin: round; stroke-linecap: round; }
+.fq-i .f { fill: var(--fix); stroke: none; }
+.fq-i .r { stroke: var(--mayday); stroke-width: 2.2; }
+.fq-i .d { stroke-dasharray: 2 2; }
+.fq h2 { font: 600 max(15px, calc(1.6 * var(--u)))/1.1 var(--display); text-transform: uppercase; letter-spacing: 0.03em; }
+.fq p { margin-top: max(4px, calc(0.5 * var(--u))); font-size: max(12px, calc(1.08 * var(--u))); line-height: 1.35; color: var(--ash); }
+.is-faq h1 { font-size: max(32px, calc(5 * var(--u))) !important; }
+@media (max-aspect-ratio: 1/1) { .faq { grid-template-columns: 1fr 1fr; } }

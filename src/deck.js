@@ -52,9 +52,9 @@ export const INTRO = [
     id: 'market', kind: 'market', nav: 'Market',
     kicker: 'Market', title: 'Brigades pay. Insurers co-fund.',
     rings: [
-      { k: 'TAM', n: '€750M', l: '' },
-      { k: 'SAM', n: '€115M', l: '' },
-      { k: 'SOM', n: '€3M', l: '' },
+      { k: 'TAM', n: '€750M', l: '', w: 'All fire services' },
+      { k: 'SAM', n: '€115M', l: '', w: 'Industrial + city' },
+      { k: 'SOM', n: '€3M', l: '', w: '~60 brigades' },
     ],
     // left graphic: the market the drones themselves sell into, growing every year
     growth: {
@@ -68,6 +68,20 @@ export const INTRO = [
 
 export const OUTRO = [
   { id: 'close', kind: 'close', nav: 'Close', title: 'Now every hero comes back home.', note: `${BRAND.name} · ${TEAM.name}`, photo: STORY_PHOTO },
+  {
+    id: 'faq', kind: 'faq', nav: 'FAQ', kicker: 'Questions', title: 'FAQs',
+    // icon names map to small drawings in main.js (faqIcon)
+    items: [
+      { i: 'problem', q: 'What problem are you solving?', a: 'Crews arrive without knowing who is trapped, where the fire is or which routes are safe. The swarm finds out while they drive, and keeps the map updated.' },
+      { i: 'swarm', q: 'Why a swarm, not one drone?', a: 'Many angles at once, so faster. Roles are interchangeable: if one drone has a problem, another takes its place.' },
+      { i: 'anchor', q: 'How does positioning work indoors?', a: 'One drone stays outside with GNSS as the signal anchor; the drones inside position against it over short-range links. When the truck arrives, it takes over as anchor.' },
+      { i: 'relay', q: 'What if the connection drops?', a: 'Drones relay through each other back to the outside anchor. How robust this is in a fire is still to be tested.' },
+      { i: 'map', q: 'How do separate views become one map?', a: 'Every observation carries its exact position and time, so it lands directly in one live 3D map. Indoor accuracy is the key assumption to test.' },
+      { i: 'heat', q: 'Smoke and heat?', a: 'Thermal and radar see through smoke; the drones are heat-shielded and caged. Performance in real fires is not proven yet.' },
+      { i: 'battery', q: 'How long can it operate?', a: 'Minutes for a building fire, hours for rubble search, with drones swapping out to recharge. Endurance is not tested yet.' },
+      { i: 'diff', q: 'What is different from existing drones?', a: 'Others give one view. We build the complete picture: one shared live map, hazards and safe routes.' },
+    ],
+  },
 ];
 
 // Shown in the Assumptions dialog.

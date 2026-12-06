@@ -179,7 +179,7 @@ function ringsSvg(rings) {
   const R = [100, 64, 30], cx = 110, base = 210;
   const lab = (r, i) => {
     const y = i === 2 ? base - R[2] : base - 2 * R[i] + (i ? 20 : 24);
-    return `<text x="${cx}" y="${y - (i === 2 ? 5 : 0)}" class="k k${i}">${r.k}</text><text x="${cx}" y="${y + (i === 2 ? 10 : 16)}" class="n n${i}">${r.n}</text>`;
+    return `<text x="${cx}" y="${y - (i === 2 ? 9 : 0)}" class="k k${i}">${r.k}</text><text x="${cx}" y="${y + (i === 2 ? 6 : 16)}" class="n n${i}">${r.n}</text>${r.w ? `<text x="${cx}" y="${y + (i === 2 ? 15 : 27)}" class="w w${i}">${r.w}</text>` : ''}`;
   };
   return `<svg class="rings" viewBox="0 0 220 214" aria-hidden="true">${rings.map((r, i) => `<circle cx="${cx}" cy="${base - R[i]}" r="${R[i]}" class="r${i}"/>`).join('')}
     ${rings.map(lab).join('')}</svg>`;
@@ -220,6 +220,20 @@ function edgeSvg(on) {
   const alert = on ? `<rect class="moved" x="${x0 + 128}" y="${y0 + 7}" width="64" height="38"/><text class="mv" x="${x0 + 160}" y="${y0 - 8}">moved</text>` : '';
   const warn = on ? '' : `<text class="q" x="${W - 22}" y="${H - 4}">?</text><text class="q" x="18" y="24">?</text>`;
   return `<svg viewBox="0 0 ${W} ${H}" aria-hidden="true">${on ? `<rect class="frame" x="${x0}" y="${y0}" width="${w}" height="${h}"/>` : ''}${g}${alert}${warn}</svg>`;
+}
+// small line drawings for the FAQ slide (24 x 24)
+function faqIcon(k) {
+  const d = {
+    problem: '<path d="M3 21V9l9-6 9 6v12z"/><path d="M12 11v4M12 18v.5" class="r"/>',
+    swarm: [[6, 6], [18, 6], [6, 18], [18, 18]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="3.2"/>`).join('') + '<path d="M9 6h6M6 9v6M18 9v6M9 18h6" class="d"/>',
+    anchor: '<path d="M10 22V11l6-4 6 4v11z"/><circle cx="4" cy="6" r="2.4" class="f"/><path d="M6 7.5l7 5M6 6.5l9 1" class="d"/>',
+    relay: '<circle cx="4" cy="17" r="2.4"/><circle cx="12" cy="9" r="2.4"/><circle cx="20" cy="15" r="2.4"/><path d="M6 15.5l4-4.5M14 10.5l4 3" class="d"/>',
+    map: '<path d="M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2z"/><path d="M9 4v14M15 6v14"/>',
+    heat: '<path d="M12 2c2 5 7 7 7 13a7 7 0 0 1-14 0c0-3 2-5 3-6 0 3 2 4 2 4 0-4 2-8 2-11z"/>',
+    battery: '<rect x="2" y="7" width="18" height="10" rx="2"/><path d="M22 10v4"/><rect x="4" y="9" width="9" height="6" class="f"/>',
+    diff: '<rect x="3" y="3" width="8" height="8"/><rect x="13" y="3" width="8" height="8"/><rect x="3" y="13" width="8" height="8"/><rect x="13" y="13" width="8" height="8" class="f"/>',
+  }[k] || '';
+  return `<svg viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;
 }
 function renderIntro(c) {
   intro.className = `is-${c.kind}`;
@@ -266,6 +280,8 @@ function renderIntro(c) {
       <div class="cell"><p class="kicker">${c.growth.h}</p><div class="fig">${growthSvg(c.growth)}</div><small>${c.growth.s}</small></div>
       <div class="cell"><p class="kicker">Insurance</p><div class="fig fig-n"><b>${c.insurance.n}</b><p>${c.insurance.l}</p></div><small>${c.insurance.s}</small></div>
       <div class="cell"><p class="kicker">TAM · SAM · SOM</p><div class="fig">${ringsSvg(c.rings)}</div><small>Own estimates</small></div>`);
+  } else if (c.kind === 'faq') {
+    add('div', 'faq', c.items.map((it) => `<div class="fq"><span class="fq-i">${faqIcon(it.i)}</span><div><h2>${it.q}</h2><p>${it.a}</p></div></div>`).join(''));
   } else if (c.kind === 'close') {
     add('p', 'by', c.note);
     intro.appendChild(photoCard(c.photo));
