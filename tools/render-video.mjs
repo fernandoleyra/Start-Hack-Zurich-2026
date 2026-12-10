@@ -18,8 +18,7 @@ const PORT = +(process.env.PORT || 4199);
 const MAX = +(process.env.MAX_SECONDS || 1e9); // for a quick test: MAX_SECONDS=3 npm run video
 
 // Slides first (chapter index, seconds on screen), then the demo, then the closing slide.
-const SLIDES = [[0, 3.5], [1, 4], [2, 3.5], [3, 4.5], [4, 4.5], [5, 2.5]];
-const CLOSE = [16, 5];
+const INTRO_S = [3.5, 4, 4.5, 4.5, 2.5], OUTRO_S = [4.5, 4.5, 4, 4, 5]; // seconds per slide
 
 async function launch() {
   const opts = { headless: true, args: process.env.SOFTWARE_GL ? ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] : ['--ignore-gpu-blocklist', '--enable-gpu'] };
@@ -53,11 +52,12 @@ async function shoot(seconds) {
   }
 }
 
-for (const [ch, s] of SLIDES) { await page.evaluate((c) => window.lotse.go(c), ch); await shoot(s); }
-await page.evaluate(() => window.lotse.go(6)); // demo starts playing
+const { N, P } = await page.evaluate(() => ({ N: window.lotse.N, P: window.lotse.P }));
+for (let i = 0; i < INTRO_S.length; i++) { await page.evaluate((c) => window.lotse.go(c), i); await shoot(INTRO_S[i]); }
+await page.evaluate((c) => window.lotse.go(c), N); // demo starts playing
 for (let k = 0; k < 400; k++) { await shoot(0.5); if (await page.evaluate(() => window.lotse.state.t >= 91.5)) break; }
 await shoot(2);
-await page.evaluate((c) => window.lotse.go(c), CLOSE[0]); await shoot(CLOSE[1]);
+for (let i = 0; i < OUTRO_S.length; i++) { await page.evaluate((c) => window.lotse.go(c), N + P + i); await shoot(OUTRO_S[i]); }
 
 ff.stdin.end(); await encoded;
 await browser.close(); await new Promise((r) => server.httpServer.close(r));

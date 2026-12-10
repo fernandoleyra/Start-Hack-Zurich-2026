@@ -10,7 +10,7 @@ import { buildCloud, stamp } from './cloud.js';
 import { createActors } from './actors.js';
 import { createSwarm } from './swarm.js';
 import { routeOut } from './egress.js';
-import { INTRO, OUTRO, BRAND, TEAM, ASSUMPTIONS, SOURCES } from './deck.js';
+import { INTRO, OUTRO, BRAND, TEAM, ASSUMPTIONS, SOURCES, FAQ } from './deck.js';
 
 const $ = (id) => document.getElementById(id);
 const el = (tag, cls, html) => { const e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e; };
@@ -224,6 +224,13 @@ function edgeSvg(on) {
 // small line drawings for the FAQ slide (24 x 24)
 function faqIcon(k) {
   const d = {
+    chip: '<rect x="6" y="6" width="12" height="12" rx="1.5"/><path d="M9 2v4M15 2v4M9 18v4M15 18v4M2 9h4M2 15h4M18 9h4M18 15h4"/>',
+    gnss: '<path d="M4 20l6-6M10 14l3-8 5 5-8 3z"/><path d="M15 4a5 5 0 0 1 5 5M15 1a8 8 0 0 1 8 8" class="d"/>',
+    cloud: '<path d="M7 18h10a4 4 0 0 0 .5-8A6 6 0 0 0 6 9a4.5 4.5 0 0 0 1 9z"/>',
+    fire: '<path d="M12 2c2 5 7 7 7 13a7 7 0 0 1-14 0c0-3 2-5 3-6 0 3 2 4 2 4 0-4 2-8 2-11z"/>',
+    plant: '<path d="M3 21V11l5 3V11l5 3V5h4v16z"/><path d="M15 2v3"/>',
+    crowd: '<circle cx="7" cy="8" r="2.5"/><circle cx="17" cy="8" r="2.5"/><circle cx="12" cy="6" r="2.5" class="f"/><path d="M2 20c0-4 3-6 5-6s5 2 5 6M12 20c0-4 3-6 5-6s5 2 5 6"/>',
+    defense: '<path d="M12 2l8 3v6c0 5-3.5 9-8 11-4.5-2-8-6-8-11V5z"/>',
     problem: '<path d="M3 21V9l9-6 9 6v12z"/><path d="M12 11v4M12 18v.5" class="r"/>',
     swarm: [[6, 6], [18, 6], [6, 18], [18, 18]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="3.2"/>`).join('') + '<path d="M9 6h6M6 9v6M18 9v6M9 18h6" class="d"/>',
     anchor: '<path d="M10 22V11l6-4 6 4v11z"/><circle cx="4" cy="6" r="2.4" class="f"/><path d="M6 7.5l7 5M6 6.5l9 1" class="d"/>',
@@ -234,6 +241,20 @@ function faqIcon(k) {
     diff: '<rect x="3" y="3" width="8" height="8"/><rect x="13" y="3" width="8" height="8"/><rect x="3" y="13" width="8" height="8"/><rect x="13" y="13" width="8" height="8" class="f"/>',
   }[k] || '';
   return `<svg viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;
+}
+// bridge slide: the same floor plan, intact and after a collapse (walls shifted, a room gone, ?)
+function planSvg(broken) {
+  const W = 300, H = 200, x0 = 40, y0 = 30, w = 220, h = 140;
+  const walls = [[x0, y0 + 60, x0 + 90, y0 + 60], [x0 + 90, y0, x0 + 90, y0 + 95], [x0 + 140, y0 + 45, x0 + w, y0 + 45], [x0 + 140, y0 + 45, x0 + 140, y0 + h], [x0 + 40, y0 + 95, x0 + 140, y0 + 95]];
+  const shift = [[0, 0, 0], [8, 6, 10], [0, 0, 0], [-6, 10, -12], [5, 12, 6]];
+  const ws = walls.map(([a1, b1, a2, b2], i) => {
+    const [dx, dy, r] = broken ? shift[i] : [0, 0, 0], cx = (a1 + a2) / 2, cy = (b1 + b2) / 2;
+    return `<line x1="${a1}" y1="${b1}" x2="${a2}" y2="${b2}" transform="translate(${dx} ${dy}) rotate(${r} ${cx} ${cy})"/>`;
+  }).join('');
+  const outer = broken ? `<path d="M${x0} ${y0}H${x0 + 150}l12 18 8-10 20 6H${x0 + w}V${y0 + h}H${x0 + 70}l-10-14-12 10H${x0}z"/>` : `<rect x="${x0}" y="${y0}" width="${w}" height="${h}"/>`;
+  const rubble = broken ? [[150, 40], [165, 52], [176, 38], [110, 140], [122, 150], [96, 128]].map(([x, y], i) => `<rect class="rb" x="${x}" y="${y}" width="${8 + i % 3 * 4}" height="${6 + i % 2 * 5}" transform="rotate(${i * 23} ${x} ${y})"/>`).join('') : '';
+  const marks = broken ? `<rect class="gone" x="${x0 + 140}" y="${y0 + 45}" width="80" height="95"/><text class="q" x="${x0 + 180}" y="${y0 + 103}">?</text><text class="q" x="${x0 + 45}" y="${y0 + 35}">?</text>` : '';
+  return `<svg class="plan ${broken ? 'is-broken' : ''}" viewBox="0 0 ${W} ${H}" aria-hidden="true">${marks}<g>${outer}${ws}</g>${rubble}</svg>`;
 }
 function renderIntro(c) {
   intro.className = `is-${c.kind}`;
@@ -280,6 +301,17 @@ function renderIntro(c) {
       <div class="cell"><p class="kicker">${c.growth.h}</p><div class="fig">${growthSvg(c.growth)}</div><small>${c.growth.s}</small></div>
       <div class="cell"><p class="kicker">Insurance</p><div class="fig fig-n"><b>${c.insurance.n}</b><p>${c.insurance.l}</p></div><small>${c.insurance.s}</small></div>
       <div class="cell"><p class="kicker">TAM · SAM · SOM</p><div class="fig">${ringsSvg(c.rings)}</div><small>Own estimates</small></div>`);
+  } else if (c.kind === 'bridge') {
+    add('div', 'edge2', `<div class="ed"><div class="ed-fig">${planSvg(false)}</div><h2>${c.before}</h2></div>
+      <div class="ed-arrow" aria-hidden="true">→</div>
+      <div class="ed on bad"><div class="ed-fig">${planSvg(true)}</div><h2>${c.after}</h2></div>`);
+  } else if (c.kind === 'service') {
+    add('div', 'svc', `<div class="svc-parts">${c.parts.map((x) => `<div class="sp"><span class="fq-i">${faqIcon(x.i)}</span><b>${x.h}</b><small>${x.s}</small></div>`).join('')}</div>
+      <div class="svc-arrow" aria-hidden="true">→</div>
+      <div class="svc-res"><b>${c.result.h}</b><p>${c.result.s}</p></div>`);
+    add('p', 'svc-note', c.note);
+  } else if (c.kind === 'usecases') {
+    add('div', 'uc', c.items.map((x) => `<div class="ucc"><span class="fq-i">${faqIcon(x.i)}</span><b>${x.h}</b><small>${x.s}</small></div>`).join(''));
   } else if (c.kind === 'faq') {
     add('div', 'faq', c.items.map((it) => `<div class="fq"><span class="fq-i">${faqIcon(it.i)}</span><div><h2>${it.q}</h2><p>${it.a}</p></div></div>`).join(''));
   } else if (c.kind === 'close') {
@@ -398,6 +430,7 @@ $('replay-list').innerHTML = (SCENE.STATS ? SCENE.STATS(clockAt) : [
   [`${Math.round(clockAt(T.f3Out) - clockAt(T.mayday))} s`, 'from Mayday to outside'],
 ]).map(([b, s]) => `<li><b>${b}</b><span>${s}</span></li>`).join('');
 $('assume-list').innerHTML = ASSUMPTIONS.map((g) => `<h3>${g.h}</h3><dl>${g.rows.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join('')}</dl>`).join('');
+$('assume-list').insertAdjacentHTML('afterbegin', `<h3>Q&amp;A backup</h3><dl>${FAQ.map((f) => `<dt>${f.q}</dt><dd>${f.a}</dd>`).join('')}</dl>`);
 $('source-list').innerHTML = SOURCES.map(([k, u]) => `<li>${u ? `<a href="${u}" target="_blank" rel="noopener">${k}</a>` : k}</li>`).join('');
 $('open-assume').addEventListener('click', () => { $('assume').hidden = false; $('close-assume').focus(); });
 $('close-assume').addEventListener('click', () => { $('assume').hidden = true; });
@@ -423,7 +456,7 @@ if (FILM2) {
   $('cov-bar').innerHTML = SCENE.DRONES.map((d, i) => `<i style="background:${SCENE.colors[i]}"></i>`).join('');
   $('drone-list').innerHTML = (SCENE.DRONE_SPEC || []).map((d, i) => `<li><b><em>${i + 1}</em>${d.h}</b><span>${d.s}</span></li>`).join('');
   $('det-list').innerHTML = SCENE.CANDIDATES.map((c) => `<li data-v="${c.verdict}"><i></i><b>${c.label}</b><span></span></li>`).join('');
-  $('trk-acc').textContent = SCENE.TRACK.accuracy;
+  // no accuracy figure on screen (Davide): say 'a few decimetres, to be validated' if asked
 }
 
 const watchId = () => (actors.byId[state.selected]?.kind === 'crew' ? state.selected : LEAD);
@@ -517,7 +550,7 @@ function refreshUI(force) {
       [...$('cov-bar').children].forEach((b, i) => { b.style.width = `${(per[i] / cloud.total * 100).toFixed(2)}%`; });
       $('cov-bar').classList.toggle('is-drift', local);
     }
-    $('mode-note').textContent = local ? 'Drift. No shared map.' : 'Exact position. One map.';
+    $('mode-note').textContent = local ? 'Drift. No shared map.' : 'Accurate position. One map.';
   } else $('panel').classList.remove('is-drift');
 
   if (ph.panel === 'brief') {
@@ -692,7 +725,7 @@ function start(saved) {
   if (first.p2) cam.shot = first;
   if (first.p) { camera.position.set(...first.p); controls.target.set(...first.t); if (first.orbit) { controls.autoRotate = true; controls.autoRotateSpeed = first.orbit; } }
   requestAnimationFrame(frame);
-  window.lotse = { state, go, seek, setPlaying, select, setLocal, camera, controls, actors };
+  window.lotse = { state, go, seek, setPlaying, select, setLocal, camera, controls, actors, N, P, E };
 }
 window.claude?.hot?.snapshot?.(() => ({ t: state.t, ch: state.ch }));
 if (window.claude?.hot?.ready) window.claude.hot.ready(start); else start(window.claude?.hot?.data ?? {});

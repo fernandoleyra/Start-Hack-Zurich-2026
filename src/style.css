@@ -614,3 +614,30 @@ h1, .display { font: 700 max(38px, calc(9 * var(--u)))/0.9 var(--display); text-
 .fq p { margin-top: max(4px, calc(0.5 * var(--u))); font-size: max(12px, calc(1.08 * var(--u))); line-height: 1.35; color: var(--ash); }
 .is-faq h1 { font-size: max(32px, calc(5 * var(--u))) !important; }
 @media (max-aspect-ratio: 1/1) { .faq { grid-template-columns: 1fr 1fr; } }
+
+/* bridge: intact plan vs collapsed */
+.plan g { fill: none; stroke: var(--bone); stroke-width: 2.4; vector-effect: non-scaling-stroke; stroke-linejoin: round; }
+.plan line { stroke: var(--bone); stroke-width: 1.8; vector-effect: non-scaling-stroke; }
+.plan.is-broken g, .plan.is-broken line { stroke: var(--ash); }
+.plan .rb { fill: #5a5650; }
+.plan .gone { fill: rgba(255, 51, 71, 0.28); stroke: var(--mayday); stroke-dasharray: 4 3; vector-effect: non-scaling-stroke; animation: pulse 1.1s infinite alternate; }
+.plan .q { font: 700 26px var(--display); fill: var(--mayday); text-anchor: middle; }
+.ed.bad h2 { color: var(--mayday); }
+.is-bridge h1, .is-service h1, .is-usecases h1 { font-size: max(30px, calc(5.2 * var(--u))) !important; }
+
+/* service */
+.svc { display: grid; grid-template-columns: 2.2fr auto 1fr; align-items: center; gap: max(14px, calc(2.4 * var(--u))); width: 100%; margin-top: max(10px, calc(2 * var(--u))); }
+.svc-parts { display: grid; grid-template-columns: repeat(3, 1fr); gap: max(10px, calc(1.6 * var(--u))); }
+.sp, .ucc { border-top: 1px solid var(--line); padding-top: max(10px, calc(1.2 * var(--u))); display: grid; gap: max(6px, calc(0.7 * var(--u))); }
+.sp b, .ucc b { font: 600 max(17px, calc(2 * var(--u)))/1.1 var(--display); text-transform: uppercase; letter-spacing: 0.03em; }
+.sp small, .ucc small { font: 400 max(11px, calc(1 * var(--u)))/1.3 var(--mono); color: var(--ash); }
+.svc-arrow { font: 700 max(32px, calc(5 * var(--u)))/1 var(--display); color: var(--fix); }
+.svc-res { border: 2px solid var(--fix); padding: max(14px, calc(2 * var(--u))); }
+.svc-res b { display: block; font: 700 max(40px, calc(6.4 * var(--u)))/0.9 var(--display); color: var(--fix); }
+.svc-res p { margin-top: max(8px, calc(1 * var(--u))); font-size: max(14px, calc(1.6 * var(--u))); }
+.svc-note { font: 500 max(12px, calc(1.1 * var(--u)))/1.3 var(--mono); color: var(--ash); letter-spacing: 0.04em; }
+.sp .fq-i svg, .ucc .fq-i svg { width: max(30px, calc(3.6 * var(--u))); height: max(30px, calc(3.6 * var(--u))); }
+
+/* use cases */
+.uc { display: grid; grid-template-columns: repeat(4, 1fr); gap: max(14px, calc(2.4 * var(--u))); width: 100%; margin-top: max(10px, calc(2 * var(--u))); }
+@media (max-aspect-ratio: 1/1) { .svc, .svc-parts { grid-template-columns: 1fr; } .svc-arrow { transform: rotate(90deg); justify-self: center; } .uc { grid-template-columns: 1fr 1fr; } }

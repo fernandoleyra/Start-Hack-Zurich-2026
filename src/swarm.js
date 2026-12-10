@@ -168,7 +168,7 @@ export function createSwarm(scene, labelRoot, actors) {
 
   // ---------- close-up of drone D1: numbered callouts on its parts ----------
   const callouts = (SCENE.DRONE_SPEC || []).map((sp, i) => { const l = label('mark-call', String(i + 1)); l.part = sp.part; l.t = sp.t; return l; });
-  const chipLab = label('mark mark-chip', 'Position chip · tracked ±2 cm');
+  const chipLab = label('mark mark-chip', 'Position chip · tracked live');
 
   // ---------- the merged map: every scan becomes one clay model ----------
   const clayMat = new THREE.MeshStandardMaterial({ color: '#b9a690', roughness: 0.95, transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide });

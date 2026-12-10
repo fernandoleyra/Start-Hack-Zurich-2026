@@ -27,6 +27,8 @@ export const TEAM = {
 const STORY_PHOTO = { src: father, alt: 'src/photos/father.jpg', name: 'Önder Sarituc, 52' };
 
 // Few words. The team tells the story; the screen only holds the facts.
+// Order after Davide's review: story -> problem -> bridge -> edge -> name -> DEMO ->
+// service -> market -> who pays (use cases) -> close -> team (stays up during Q&A).
 export const INTRO = [
   { id: 'story', kind: 'story', nav: 'Story', seconds: 20, photo: STORY_PHOTO },
   {
@@ -37,16 +39,34 @@ export const INTRO = [
       { n: '53,575', l: 'firefighter injuries, US, 2024', s: 'NFPA' },
       { n: '~17,400', l: 'fire deaths a year', s: 'CTIF' },
     ],
-    line: 'After a disaster, every map is wrong. And it keeps changing.',
-    tags: ['Collapsed buildings', 'Earthquakes', 'Caves', 'War zones'],
+    line: 'After a collapse, every map is wrong. And it keeps changing.',
+    tags: ['Collapsed buildings', 'Industrial accidents', 'Explosions'],
   },
-  { id: 'team', kind: 'team', nav: 'Team', kicker: BRAND.event, title: TEAM.name },
+  {
+    id: 'bridge', kind: 'bridge', nav: 'Bridge',
+    kicker: 'The map they have', title: 'The plan says one thing. The building says another.',
+    before: 'The plan', after: 'After the collapse',
+  },
   {
     id: 'edge', kind: 'edge', nav: 'Edge',
     kicker: 'Our edge', title: 'Reliable map of uncertain environments.',
-    // read in 3 seconds: two pictures, a few words each
-    off: { h: 'Today', line: '4 drones · 4 maps · drift' },
-    on: { h: 'u-save', line: '4 drones · 1 map · movement = danger' },
+    off: { h: 'Today', line: 'pieces · drift · out of date' },
+    on: { h: 'u-save', line: '1 live map · new every ~10 s' },
+  },
+  { id: 'idea', kind: 'idea', nav: 'u-save', title: BRAND.name },
+];
+
+export const OUTRO = [
+  {
+    id: 'service', kind: 'service', nav: 'Service',
+    kicker: 'What we sell', title: 'A positioning and live-map service.',
+    parts: [
+      { i: 'chip', h: 'Short-range chips', s: 'drone to drone, indoors' },
+      { i: 'gnss', h: 'GNSS positioning', s: 'the outside anchor' },
+      { i: 'cloud', h: 'Cloud positioning services', s: 'one map, shared live' },
+    ],
+    result: { h: 'u-save', s: 'Monthly subscription per brigade' },
+    note: 'Built on all three u-blox business units.',
   },
   {
     id: 'market', kind: 'market', nav: 'Market',
@@ -63,25 +83,30 @@ export const INTRO = [
     },
     insurance: { n: '21%', l: 'of corporate insurance losses are fire', s: 'Allianz' },
   },
-  { id: 'idea', kind: 'idea', nav: 'u-save', title: BRAND.name },
+  {
+    id: 'usecases', kind: 'usecases', nav: 'Who pays',
+    kicker: 'Who pays, every month', title: 'Wherever people must go in.',
+    items: [
+      { i: 'fire', h: 'Fire brigades', s: 'city and industrial' },
+      { i: 'plant', h: 'Chemical and nuclear plants', s: 'special response units' },
+      { i: 'crowd', h: 'Mass events', s: 'stadiums, pilgrimages' },
+      { i: 'defense', h: 'Defense', s: 'building clearance' },
+    ],
+  },
+  { id: 'close', kind: 'close', nav: 'Close', title: 'Now every hero comes back home.', note: `${BRAND.name} · ${TEAM.name}`, photo: STORY_PHOTO },
+  { id: 'team', kind: 'team', nav: 'Team', kicker: BRAND.event, title: TEAM.name },
 ];
 
-export const OUTRO = [
-  { id: 'close', kind: 'close', nav: 'Close', title: 'Now every hero comes back home.', note: `${BRAND.name} · ${TEAM.name}`, photo: STORY_PHOTO },
-  {
-    id: 'faq', kind: 'faq', nav: 'FAQ', kicker: 'Questions', title: 'FAQs',
-    // icon names map to small drawings in main.js (faqIcon)
-    items: [
+// Backup answers for Q&A: in the Assumptions dialog, not a slide.
+export const FAQ = [
       { i: 'problem', q: 'What problem are you solving?', a: 'Crews arrive without knowing who is trapped, where the fire is or which routes are safe. The swarm finds out while they drive, and keeps the map updated.' },
       { i: 'swarm', q: 'Why a swarm, not one drone?', a: 'Many angles at once, so faster. Roles are interchangeable: if one drone has a problem, another takes its place.' },
       { i: 'anchor', q: 'How does positioning work indoors?', a: 'One drone stays outside with GNSS as the signal anchor; the drones inside position against it over short-range links. When the truck arrives, it takes over as anchor.' },
       { i: 'relay', q: 'What if the connection drops?', a: 'Drones relay through each other back to the outside anchor. How robust this is in a fire is still to be tested.' },
-      { i: 'map', q: 'How do separate views become one map?', a: 'Every observation carries its exact position and time, so it lands directly in one live 3D map. Indoor accuracy is the key assumption to test.' },
+      { i: 'map', q: 'How do separate views become one map?', a: 'Every observation carries an accurate position and time, so it lands directly in one live 3D map. Indoor accuracy is the key assumption to test.' },
       { i: 'heat', q: 'Smoke and heat?', a: 'Thermal and radar see through smoke; the drones are heat-shielded and caged. Performance in real fires is not proven yet.' },
       { i: 'battery', q: 'How long can it operate?', a: 'Minutes for a building fire, hours for rubble search, with drones swapping out to recharge. Endurance is not tested yet.' },
       { i: 'diff', q: 'What is different from existing drones?', a: 'Others give one view. We build the complete picture: one shared live map, hazards and safe routes.' },
-    ],
-  },
 ];
 
 // Shown in the Assumptions dialog.

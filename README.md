@@ -34,11 +34,11 @@ The same blind spot exists in caves, earthquake rubble, tunnels and war zones.
 Drones that map indoors today each build **their own map**, in their own coordinate frame.
 Their position drifts, so the maps never line up and can't be merged.
 
-**u-save assumes what the u-blox challenge asks for: exact positioning everywhere.**
+**u-save assumes what the u-blox challenge asks for: seamless, accurate positioning everywhere.**
 If every drone knows exactly where it is, indoors and out, three things become possible:
 
 1. **One shared map, written at the same time by every drone.** Every measurement (camera, thermal,
-   radar) lands in one map with its exact place and time. Nothing to merge, so the search is faster.
+   radar) lands in one map with an accurate place and time. Nothing to merge, so the search is faster.
 2. **The map heals itself.** Drones re-check walls, ceilings and heat on every pass.
 3. **Movement shows up as danger.** If a re-scan doesn't match the stored map, something moved:
    a sagging ceiling, a shifted wall. The corridor is flagged and the route is recalculated
@@ -52,7 +52,7 @@ The demo is an interactive 3D simulation in ten steps, in a three-level shopping
 |---|---|
 | ![The call](docs/img/10-call.jpg) | **01–02 · Incident and call.** Fires on three levels, one collapse. A 112 call comes in. |
 | ![The race](docs/img/11-race.jpg) | **02 · Truck and drones leave together.** The drones fly straight over the city and arrive first; the truck is still in traffic. |
-| ![The drone](docs/img/12-drone.jpg) | **04 · Inside every drone.** The position chip (blinking, tracked to a few cm), sensors (camera, thermal, radar), data link, heat-proof cage. |
+| ![The drone](docs/img/12-drone.jpg) | **04 · Inside every drone.** The position chip (blinking red, tracked live), sensors (camera, thermal, radar), data link, heat-proof cage. |
 | ![Shared map](docs/img/13-shared-map.jpg) | **05 · One shared map.** Four drones, one colour each, all writing into the same map at once. No merging, no drift. |
 | ![Merged model](docs/img/14-merged-model.jpg) | **05 · One model.** The scans become one clay model. From now on only what changes gets colour. |
 | ![Found](docs/img/15-found.jpg) | **06 · Found.** Thermal + radar, cross-checked by two drones: a hot pipe is rejected, a person is confirmed alive. |
@@ -60,6 +60,12 @@ The demo is an interactive 3D simulation in ten steps, in a three-level shopping
 | ![Reroute](docs/img/17-reroute.jpg) | **08 · The building moves.** A re-scan finds a shifted ceiling. The old route turns red, a new one is pushed to the team. |
 | ![Rescue](docs/img/18-rescue.jpg) | **09 · Rescue.** The crew follows the line on their visor. The flagged corridor collapses; nobody was in it. |
 | ![Summary](docs/img/19-summary.jpg) | **10 · u-save.** Less risk for firefighters. Faster action plan. Safe routes updated live. |
+
+## The service
+
+We sell a **positioning and live-map service**, not hardware: brigades pay a monthly subscription.
+It runs on all three u-blox business units: short-range chips (drone to drone indoors),
+GNSS positioning (the outside anchor) and cloud positioning services (one map, shared live).
 
 ## Market
 

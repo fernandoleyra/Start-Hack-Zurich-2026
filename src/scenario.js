@@ -653,9 +653,9 @@ function swarm() {
     film2: true, fog: [500, 1500], pointSize: 0.105, noSchematic: true,
     B, TOTAL, T, DRONES, HUB, STATION_FIRE, EXT, CANDIDATES, MARKS,
     HERO: { t: [26, 33], chip: 26.6 },
-    TRACK: { accuracy: '±2 cm', door: T.door },
+    TRACK: { accuracy: 'accurate', door: T.door },
     DRONE_SPEC: [
-      { t: 27.2, part: 'chip', h: 'Exact position', s: '±2 cm, indoors and out' },
+      { t: 27.2, part: 'chip', h: 'Accurate position', s: 'indoors and out' },
       { t: 28.4, part: 'sensors', h: 'Sensors', s: 'Camera · thermal · radar' },
       { t: 29.5, part: 'link', h: 'Data link', s: 'Shares the map live' },
       { t: 30.5, part: 'cage', h: 'Heat-proof', s: 'Shielded, caged' },
@@ -682,7 +682,7 @@ function swarm() {
         caps: [[19, 'In through doors and windows.'], [21.6, 'GPS lost. Position kept.']],
         cam: { p: [-42, 12, 14], t: [-27, 2, 1], p2: [-36, 9, 10.5], t2: [-25, 2, 0.5] } },
       { id: 'drone', t0: 26, t1: 33, clock: [190, 200], title: 'Inside every drone', short: 'The drone', panel: 'drone', xray: 0.7, rate: 0.49,
-        caps: [[26, 'Small. Many. Cheap.'], [26.6, 'The chip: exact position, everywhere.'], [30.6, 'That is what lets them share one map.']],
+        caps: [[26, 'Small. Many. Cheap.'], [26.6, 'The chip: accurate position, everywhere.'], [30.6, 'That is what lets them share one map.']],
         cam: { seq: [
           [26, [-16, 7.5, 9], [-24, 2.6, 0]], [28.2, [-19.8, 5.2, 4.6], [-24, 2.7, 0]],
           [30.4, [-21.4, 4.8, 3.2], [-24.05, 2.8, 0.1]], [33, [-21.6, 4.7, 3], [-24.05, 2.8, 0.1]],
